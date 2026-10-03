@@ -10,5 +10,9 @@
   "n4s only (enforce)": {
     "minified": 20428,
     "gzip": 6891
+  },
+  "relationships suite (vest/relationships)": {
+    "minified": 74340,
+    "gzip": 24684
   }
 }

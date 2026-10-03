@@ -5755,6 +5755,10 @@ Schema and user-test failures without a message, or with an empty one, are inclu
 
 A failure of the input as a whole (for example, a non-object passed to an object schema) is still reported in `errors` under the `__root__` test name, but its issue now has no `path` instead of the internal `['__root__']` segment. A user test or schema key that reuses the `__root__` name is reported the same way.
 
+## Schema-only validity
+
+A complete passing schema can now make a suite valid even when its callback declares no user tests. Passing a focused subset is insufficient for a schema-only suite.
+
 # Upgrading from V5 to V6
 
 Vest brings significant improvements to the API, focusing on better developer experience, type safety, and standard compliance.

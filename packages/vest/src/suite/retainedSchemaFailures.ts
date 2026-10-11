@@ -2,7 +2,15 @@ import { asArray, isStringValue, makeResult } from 'vest-utils';
 import { Walker } from 'vestjs-runtime';
 
 import { VestTest } from '../core/isolate/IsolateTest/VestTest';
-import { useSchemaIsolate } from '../suiteResult/schemaIsolate';
+import {
+  ROOT_SCHEMA_FIELD,
+  useSchemaIsolate,
+} from '../suiteResult/schemaIsolate';
+
+/** The test name under which a schema failure at `path` is reported. */
+export function schemaFieldName(path: readonly string[] | undefined): string {
+  return path?.length ? path.join('.') : ROOT_SCHEMA_FIELD;
+}
 
 export type RetainedSchemaFailure = {
   readonly path?: readonly string[];

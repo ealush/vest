@@ -424,7 +424,7 @@ it('preserves group-filtered schema reporting without accepting a failed schema'
   expect(passed.value).toEqual({ a: 1 });
 });
 
-it('distinguishes validated changed output from legacy unchecked focused values', () => {
+it('distinguishes validated changed output from complete focused output', () => {
   const suite = create(
     () => test('active', () => true),
     enforce.shape({
@@ -434,14 +434,14 @@ it('distinguishes validated changed output from legacy unchecked focused values'
   );
   const input = { age: '42', active: '1' };
   expect(suite.only('active').run(input).value).toEqual({
-    age: '42',
+    age: 42,
     active: true,
   });
-  expect(suite.get().value).toEqual({ age: '42', active: true });
+  expect(suite.get().value).toEqual({ age: 42, active: true });
   expect(suite.changed('active').run(input).value).toEqual({ active: true });
   expect(
     suite.changed('active').only('active').changed().run(input).value,
-  ).toEqual({ age: '42', active: true });
+  ).toEqual({ age: 42, active: true });
 });
 
 it('keeps independent changed builders and lifecycle removals isolated', () => {

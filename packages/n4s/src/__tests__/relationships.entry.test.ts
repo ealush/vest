@@ -497,3 +497,19 @@ it('reports a reference to a key that pick() or omit() leaves out', () => {
   } as never) as { describe(): unknown };
   expect(() => omitted.describe()).toThrow(/unknown field "contact.phone"/);
 });
+
+it('describes a shape from its fields as first described; mutating them is unsupported', () => {
+  const fields: Record<string, ReturnType<typeof enforce.isString>> = {
+    a: enforce.isString(),
+    b: enforce.isString().dependsOn($ => $('a')),
+  };
+  const schema = enforce.shape(fields);
+  const before = schema.describe().relationships;
+
+  fields.c = enforce.isString().dependsOn($ => $('a'));
+
+  expect(schema.describe().relationships).toEqual(before);
+  expect(before).toEqual([
+    { source: ['a'], target: ['b'], effect: 'invalidate' },
+  ]);
+});

@@ -26,14 +26,14 @@ import {
   InferSchemaOutput,
 } from '../suiteResult/SuiteResultTypes';
 import {
-  useCreateSuiteResult,
+  ROOT_SCHEMA_FIELD,
   useSchemaIsolate,
-} from '../suiteResult/suiteResult';
+} from '../suiteResult/schemaIsolate';
+import { useCreateSuiteResult } from '../suiteResult/suiteResult';
 
 import { SuiteModifiers, SuiteCallbackWithSchema } from './SuiteTypes';
 import {
   RetainedSchemaFailure,
-  ROOT_SCHEMA_FIELD,
   schemaFocusOf,
   useRetainedSchemaFailures,
 } from './retainedSchemaFailures';

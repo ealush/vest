@@ -16,6 +16,7 @@ import {
 } from './SuiteResultTypes';
 import { suiteSelectors } from './selectors/suiteSelectors';
 import { useProduceSuiteSummary } from './selectors/useProduceSuiteSummary';
+import { useSchemaIsolate } from './schemaIsolate';
 import { standardSchemaIssues } from './standardSchemaIssues';
 
 export function useCreateSuiteResult<
@@ -75,13 +76,6 @@ export function useCreateSuiteResult<
  */
 function useSchemaOnlyPassed(tests: object): boolean {
   return isEmpty(tests) && !!useSchemaIsolate()?.data?.schemaPassed;
-}
-
-/** The isolate holding the last run's schema results. */
-export function useSchemaIsolate() {
-  return VestRuntime.useAvailableRoot()?.children?.find(
-    child => child?.data?.schemaValidation,
-  );
 }
 
 export function constructSuiteResultObject<

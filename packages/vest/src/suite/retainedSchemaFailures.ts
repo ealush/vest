@@ -2,9 +2,7 @@ import { asArray, isStringValue, makeResult } from 'vest-utils';
 import { Walker } from 'vestjs-runtime';
 
 import { VestTest } from '../core/isolate/IsolateTest/VestTest';
-import { useSchemaIsolate } from '../suiteResult/suiteResult';
-
-export const ROOT_SCHEMA_FIELD = '__root__';
+import { useSchemaIsolate } from '../suiteResult/schemaIsolate';
 
 export type RetainedSchemaFailure = {
   readonly path?: readonly string[];

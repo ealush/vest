@@ -69,6 +69,7 @@ function planRun<
     },
     schemaRunResult: plan.schemaResults,
     evaluated: plan.evaluated,
+    completeParsePassed: plan.evaluated === null,
     value: plan.value,
   };
 }

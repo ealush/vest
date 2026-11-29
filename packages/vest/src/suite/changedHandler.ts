@@ -22,6 +22,8 @@ export type ChangedRun<M> = {
     type?: unknown;
   }>;
   evaluated: ((path: readonly string[] | undefined) => boolean) | null;
+  /** Whether the schema run covered every field. */
+  completeParsePassed?: boolean;
   /** Parsed output of the validated fields, when it differs from schemaRunResult. */
   value?: unknown;
 };

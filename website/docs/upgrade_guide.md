@@ -45,7 +45,7 @@ A failure of the input as a whole (for example, a non-object passed to an object
 
 ## Schema-only validity
 
-A complete passing schema can now make a suite valid even when its callback declares no user tests. Passing a focused subset is insufficient for a schema-only suite: a suite with no tests is invalid by default, and a focused run cannot establish validity on its own. A focused run whose schema results pass keeps an earlier complete pass, as focus keeps the verdicts of the tests it leaves out. A failing run drops it until the next complete pass.
+A complete passing schema can now make a suite valid even when its callback declares no user tests. A suite with no tests is invalid by default, so a focused run counts only when its schema parse of the whole input passes (this is what `only()` and `focus()` try first). When that complete parse fails, the focused fields are checked instead, and a passing focused check cannot establish validity on its own: it keeps an earlier complete pass, as focus keeps the verdicts of the tests it leaves out. A failing run drops it until the next complete pass.
 
 ## Complete parsed output from focused runs
 

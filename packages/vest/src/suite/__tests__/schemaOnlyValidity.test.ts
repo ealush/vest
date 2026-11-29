@@ -26,7 +26,20 @@ it('keeps an empty suite without a schema invalid', () => {
   expect(result.valid).toBe(false);
 });
 
-it('does not treat a focused schema-only run as valid', () => {
+it('treats a fresh focused run as valid when the complete parse passes', () => {
+  const schema = enforce.shape({
+    age: enforce.isNumeric().toNumber(),
+    name: enforce.isString(),
+  });
+  const result = create(() => {}, schema)
+    .only('age')
+    .run({ age: '42', name: 'x' });
+
+  expect(result.valid).toBe(true);
+  expect(result.value).toEqual({ age: 42, name: 'x' });
+});
+
+it('does not treat a focused fallback run as valid on its own', () => {
   const schema = enforce.shape({
     a: enforce.isString(),
     b: enforce.isString(),
@@ -45,7 +58,7 @@ it('recomputes schema-only validity after a failed or focused run', () => {
     enforce.shape({ a: enforce.isString(), b: enforce.isString() }),
   );
   expect(suite.run({ a: 1, b: 'x' } as never).valid).toBe(false);
-  expect(suite.only('a').run({ a: 'x', b: 'x' }).valid).toBe(false);
+  expect(suite.only('a').run({ a: 'x', b: 'x' }).valid).toBe(true);
   expect(suite.run({ a: 'x', b: 'x' }).valid).toBe(true);
 });
 
@@ -61,7 +74,7 @@ it('keeps schema-only validity when the result is rebuilt', () => {
   expect(suite.get().valid).toBe(false);
 });
 
-it('keeps an earlier complete pass through passing focused runs', () => {
+it('keeps an earlier complete pass through passing focused fallbacks', () => {
   const suite = create(
     () => {},
     enforce.shape({ a: enforce.isString(), b: enforce.isString() }),
@@ -71,10 +84,11 @@ it('keeps an earlier complete pass through passing focused runs', () => {
   expect(suite.focus({ skip: 'a' }).run({ a: 'z', b: 'w' }).valid).toBe(true);
   expect(suite.get().valid).toBe(true);
 
-  // A failing focused run drops it; a passing focused run cannot restore it.
+  // A failing focused run drops it. Its fallback cannot restore it, but a
+  // focused run whose complete parse passes is a complete pass.
   expect(suite.only('a').run({ a: 1, b: 'y' } as never).valid).toBe(false);
-  expect(suite.only('a').run({ a: 'x', b: 'y' }).valid).toBe(false);
-  expect(suite.run({ a: 'x', b: 'y' }).valid).toBe(true);
+  expect(suite.only('a').run({ a: 'x', b: 1 } as never).valid).toBe(false);
+  expect(suite.only('a').run({ a: 'x', b: 'y' }).valid).toBe(true);
 });
 
 it('keeps schema-only validity through serialize and resume', () => {
@@ -111,4 +125,15 @@ it('invalidates a schema-only suite when a schema field is reset or removed', ()
   removed.run({ a: 'x' });
   removed.remove('a');
   expect(removed.get().valid).toBe(false);
+});
+
+it('needs an earlier complete pass when only the focused fallback passes', () => {
+  const suite = create(
+    () => {},
+    enforce.shape({ a: enforce.isString(), b: enforce.isString() }),
+  );
+  const bad = { a: 'x', b: 1 } as never;
+  expect(suite.only('a').run(bad).valid).toBe(false);
+  expect(suite.run({ a: 'x', b: 'y' }).valid).toBe(true);
+  expect(suite.only('a').run(bad).valid).toBe(true);
 });

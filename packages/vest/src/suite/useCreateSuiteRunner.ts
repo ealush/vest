@@ -145,9 +145,12 @@ export function useCreateSuiteRunner<
       transformedModifiers,
       isN4sSchema(schema),
     );
-    const schemaRunResult = shouldRunSchema(schema)
-      ? runFocusedSchema(schema, schemaInput, transformedModifiers, schemaFocus)
-      : undefined;
+    const [schemaRunResult, completeParsePassed] = runFocusedSchema(
+      schema,
+      schemaInput,
+      transformedModifiers,
+      schemaFocus,
+    );
 
     const parsedDataChunk = getParsedDataChunk(schemaRunResult);
 
@@ -160,7 +163,10 @@ export function useCreateSuiteRunner<
     const retainedSchemaFailures = shouldRunSchema(schema)
       ? useRetainedSchemaFailures(schemaFocus)
       : [];
-    const schemaPassed = useCompleteSchemaPass(schemaFocus, schemaRunResult);
+    const schemaPassed = useCompleteSchemaPass(
+      schemaRunResult,
+      completeParsePassed,
+    );
 
     const callbackInput = getCallbackInput(schemaRunResult, schemaInput);
     const callbackArgs = [callbackInput, ...args.slice(1)] as Parameters<T>;
@@ -228,15 +234,17 @@ export function useCreateSuiteRunner<
 
 /**
  * Only a schema run that covered every field can make a test-free suite valid.
- * A passing focused run keeps an earlier complete pass, as focus keeps the
- * verdicts of the tests it leaves out. Read before the new root exists.
+ * An unfocused run, or a focused run whose complete parse passed, counts.
+ * Otherwise a passing focused fallback keeps an earlier complete pass, as
+ * focus keeps the verdicts of the tests it leaves out. Read before the new
+ * root exists.
  */
 function useCompleteSchemaPass(
-  schemaFocus: ReturnType<typeof schemaFocusOf>,
   schemaRunResult: SchemaRunResult[] | undefined,
+  completeParsePassed: boolean,
 ): boolean {
   if (!isPassing(schemaRunResult)) return false;
-  return schemaFocus === null || useEarlierSchemaPass();
+  return completeParsePassed || useEarlierSchemaPass();
 }
 
 /** Top-level keys of the schema input; resetting one withdraws a schema pass. */
@@ -275,13 +283,14 @@ function runFocusedSchema(
   data: unknown,
   modifiers: { only?: unknown; skip?: unknown },
   schemaFocus: ReturnType<typeof schemaFocusOf>,
-): SchemaRunResult[] {
+): [SchemaRunResult[] | undefined, boolean] {
+  if (!shouldRunSchema(schema)) return [undefined, false];
   if (schemaFocus !== null) {
     // Only the output is needed, so a failure skips run()'s failure details.
     const complete = tryParseSchema(schema, data);
-    if (isPassing(complete)) return complete;
+    if (isPassing(complete)) return [complete, true];
   }
-  return runSchemaWithParse(schema, data, modifiers);
+  return [runSchemaWithParse(schema, data, modifiers), schemaFocus === null];
 }
 
 function isPassing(

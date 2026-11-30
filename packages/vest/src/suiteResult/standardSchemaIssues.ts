@@ -14,9 +14,6 @@ export function standardSchemaIssues(
     message: isStringValue(message) && message ? message : DEFAULT_MESSAGE,
     // A failure of the input as a whole has no path; the root test name is
     // Vest's own and must not reach Standard Schema consumers as a property.
-    path:
-      fieldName && fieldName !== ROOT_SCHEMA_FIELD
-        ? fieldName.split('.')
-        : undefined,
+    path: fieldName === ROOT_SCHEMA_FIELD ? undefined : fieldName?.split('.'),
   }));
 }

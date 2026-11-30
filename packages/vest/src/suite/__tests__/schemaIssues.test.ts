@@ -81,3 +81,16 @@ it('uses the default message for an empty failure message', () => {
     issues: result.issues,
   });
 });
+
+it('keeps the path of a field named with an empty string', () => {
+  const schemaSuite = create(
+    () => {},
+    enforce.shape({ '': enforce.isString() }),
+  );
+  expect(schemaSuite.run({ '': 1 } as never).issues).toEqual([
+    { message: 'Validation failed', path: [''] },
+  ]);
+
+  const result = create(() => test('', 'msg', () => false)).run();
+  expect(result.issues).toEqual([{ message: 'msg', path: [''] }]);
+});

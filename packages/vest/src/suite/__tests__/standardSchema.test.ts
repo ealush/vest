@@ -26,13 +26,13 @@ describe('StandardSchemaV1 Adherence', () => {
   });
 
   describe('validate function', () => {
-    it('should report a form-level issue after a different field fails in eager mode', async () => {
+    it('should keep the empty-name path after a different field fails in eager mode', async () => {
       const suite = create(() => {
         test('name', 'We need a name.', () => {
           enforce('').isNotBlank();
         });
 
-        test('', 'Form-level error.', () => {
+        test('', 'Empty-name error.', () => {
           enforce(false).isTruthy();
         });
       });
@@ -43,10 +43,10 @@ describe('StandardSchemaV1 Adherence', () => {
         expect(result).toEqual({
           issues: [
             { message: 'We need a name.', path: ['name'] },
-            { message: 'Form-level error.' },
+            { message: 'Empty-name error.', path: [''] },
           ],
         });
-        expect(result.issues?.[1].path).toBeUndefined();
+        expect(result.issues?.[1].path).toEqual(['']);
       }
     });
 

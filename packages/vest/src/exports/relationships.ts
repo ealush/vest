@@ -118,7 +118,10 @@ function planRelationshipRun(
     data,
   );
   if (!validation) return fullSchemaPlan(schema, data, targets, selection.skip);
-  const { results, value, evaluatedKeys: checked } = validation;
+  const { value, evaluatedKeys: checked } = validation;
+  // Whole top-level keys are validated, so a skipped nested path is dropped
+  // here: the run keeps its earlier verdict instead of reporting it twice.
+  const results = withoutSkipped(validation.results, selection.skip);
   return {
     ...targets,
     schemaFocus: failurePaths(results, selection.skip),
@@ -202,12 +205,9 @@ function fullSchemaPlan(
   }
   // The fallback runs the whole schema, so a skipped field's fresh failure is
   // dropped here: the run keeps that field's earlier verdict instead.
-  const schemaResults = runSchemaWithParse(
-    synchronousSchema(schema, executable),
-    data,
-    {},
-  ).filter(
-    result => result.pass || !isSkipped(schemaFieldName(result.path), skip),
+  const schemaResults = withoutSkipped(
+    runSchemaWithParse(synchronousSchema(schema, executable), data, {}),
+    skip,
   );
   const asyncResults = schemaResults.filter(result => isPromise(result.type));
   if (asyncResults.length) {
@@ -254,6 +254,17 @@ function synchronousMethod(receiver: unknown, method: unknown) {
     }
     return result;
   };
+}
+
+function withoutSkipped(
+  results: SchemaRunResult[],
+  skip: Set<string>,
+): SchemaRunResult[] {
+  return skip.size
+    ? results.filter(
+        result => result.pass || !isSkipped(schemaFieldName(result.path), skip),
+      )
+    : results;
 }
 
 function failurePaths(results: SchemaRunResult[], skip: Set<string>): string[] {

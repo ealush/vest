@@ -109,3 +109,29 @@ it('defers a failing lazy() factory at create() to the first changed() call', ()
     suite.changed('other').run({ child: { name: 'x' }, other: 'y' }),
   ).not.toThrow();
 });
+
+it('does not report a skipped nested path twice in a validated changed run', async () => {
+  const errors: unknown[] = [];
+  const onError = (error: unknown) => errors.push(error);
+  process.on('uncaughtException', onError);
+  const suite = create(
+    () => {},
+    enforce.shape({
+      address: enforce.shape({
+        city: enforce.isString(),
+        zip: enforce.isString(),
+      }),
+    }),
+  );
+  const data = { address: { city: 'c', zip: 1 } } as never;
+  suite.run(data);
+  const result = suite
+    .changed('address.city')
+    .focus({ skip: 'address.zip' as never })
+    .run(data);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  process.off('uncaughtException', onError);
+
+  expect(errors).toEqual([]);
+  expect(result.hasErrors('address.zip' as never)).toBe(true);
+});

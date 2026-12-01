@@ -55,6 +55,12 @@ A complete passing schema can now make a suite valid even when its callback decl
 
 Rule chains now provide `dependsOn()` and `describe()` methods for schema relationships. These names are reserved on chains: a custom rule registered with `enforce.extend({ describe })` or `enforce.extend({ dependsOn })` is shadowed by the built-in method. Rename such rules before upgrading.
 
+## Schema relationships
+
+Import `vest/relationships` to use `suite.changed(field).run(data)`. Rules can declare direct dependencies with `.dependsOn($ => $('other'))`, checked against the containing shape at compile time, so a changed run checks the named field and its dependents while keeping unrelated results. `schema.describe()` is available after importing `n4s/relationships`. Without the opt-in imports, `changed()` and `describe()` give a setup error when called. With `vest/relationships` imported, `create()` resolves the schema's relationships, so an unknown or misplaced reference throws an `EnforceSchemaError` when the suite is created. `describeSuite(suite)` from `vest/relationships` returns a suite's full invalidation graph: its schema relationships, the tests and `include().when()` declarations of its last run, and relationship targets no test covers.
+
+A changed run's `value` holds only the fields it validated, and `suite.get()` returns that result until the next run, but `get()` stays typed with the complete output. Read `value` from the `changed().run()` result, and run the whole suite before relying on `suite.get().value`.
+
 # Upgrading from V5 to V6
 
 Vest brings significant improvements to the API, focusing on better developer experience, type safety, and standard compliance.

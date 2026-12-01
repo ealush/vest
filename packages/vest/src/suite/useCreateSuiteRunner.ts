@@ -25,20 +25,23 @@ import {
   TSchema,
   InferSchemaOutput,
 } from '../suiteResult/SuiteResultTypes';
-import {
-  ROOT_SCHEMA_FIELD,
-  useSchemaIsolate,
-} from '../suiteResult/schemaIsolate';
+import { useSchemaIsolate } from '../suiteResult/schemaIsolate';
 import { useCreateSuiteResult } from '../suiteResult/suiteResult';
 
-import { SuiteModifiers, SuiteCallbackWithSchema } from './SuiteTypes';
+import {
+  SuiteModifiers,
+  SuiteRuntimeModifiers,
+  SuiteCallbackWithSchema,
+} from './SuiteTypes';
+import { planChanged, type ChangedRun } from './changedHandler';
 import {
   RetainedSchemaFailure,
+  schemaFieldName,
   schemaFocusOf,
   useRetainedSchemaFailures,
 } from './retainedSchemaFailures';
 
-type SchemaRunResult = {
+export type SchemaRunResult = {
   readonly message?: string;
   readonly pass: boolean;
   readonly path?: readonly string[];
@@ -114,7 +117,7 @@ export function useCreateSuiteRunner<
   S extends TSchema = undefined,
 >(
   suiteCallback: SuiteCallbackWithSchema<S, T>,
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
   schema?: S,
 ) {
   const transformedModifiers = useTransformedModifiers<F, G>(modifiers);
@@ -141,18 +144,16 @@ export function useCreateSuiteRunner<
     };
 
     const schemaInput = args[0];
-    const schemaFocus = schemaFocusOf(
-      transformedModifiers,
-      isN4sSchema(schema),
-    );
-    const [schemaRunResult, completeParsePassed] = runFocusedSchema(
-      schema,
-      schemaInput,
-      transformedModifiers,
-      schemaFocus,
-    );
+    const {
+      focus,
+      runModifiers,
+      schemaRunResult,
+      evaluated,
+      value,
+      completeParsePassed,
+    } = prepareRun(schema, schemaInput, transformedModifiers);
 
-    const parsedDataChunk = getParsedDataChunk(schemaRunResult);
+    const parsedDataChunk = value ?? getParsedDataChunk(schemaRunResult);
 
     const parsedData = (
       schema ? snapshotParsedData(parsedDataChunk) : undefined
@@ -161,7 +162,7 @@ export function useCreateSuiteRunner<
     // Schema failures outside this run's focus keep their previous verdict,
     // like user tests that focus leaves out. Read before the new root exists.
     const retainedSchemaFailures = shouldRunSchema(schema)
-      ? useRetainedSchemaFailures(schemaFocus)
+      ? useRetainedSchemaFailures(evaluated)
       : [];
     const schemaPassed = useCompleteSchemaPass(
       schemaRunResult,
@@ -176,7 +177,7 @@ export function useCreateSuiteRunner<
       {
         suiteParams: callbackArgs,
         schema,
-        modifiers: transformedModifiers,
+        modifiers: runModifiers,
       },
       () => {
         useEmit('SUITE_RUN_STARTED');
@@ -184,11 +185,11 @@ export function useCreateSuiteRunner<
         const useResolver = () => {
           const result = useCreateSuiteResult<F, G, S>(
             schema,
-            callbackInput,
+            value === undefined ? callbackInput : parsedData,
             runData,
             runTime,
             parsedData,
-            snapshotFocus(transformedModifiers),
+            snapshotFocus(focus ?? runModifiers),
           );
 
           if (!result.isPending()) {
@@ -201,7 +202,7 @@ export function useCreateSuiteRunner<
         return IsolateSuite(
           useRunSuiteCallback<F, T, S, G>({
             args: callbackArgs,
-            modifiers: transformedModifiers,
+            modifiers: runModifiers,
             retainedSchemaFailures,
             schema,
             schemaFields: schemaFieldsOf(schemaInput),
@@ -232,6 +233,41 @@ export function useCreateSuiteRunner<
   };
 }
 
+function prepareRun<
+  F extends TFieldName,
+  G extends TGroupName,
+  S extends TSchema,
+>(
+  schema: S | undefined,
+  data: unknown,
+  modifiers: ReturnType<typeof useTransformedModifiers<F, G>>,
+): {
+  /** The modifiers reported as the run's focus, when not runModifiers. */
+  focus?: typeof modifiers;
+  runModifiers: typeof modifiers;
+  schemaRunResult?: SchemaRunResult[];
+  evaluated: ChangedRun<unknown>['evaluated'];
+  value?: unknown;
+  completeParsePassed?: boolean;
+} {
+  if (modifiers.changed === undefined) {
+    const evaluated = schemaFocusOf(modifiers, isN4sSchema(schema));
+    const [schemaRunResult, completeParsePassed] = runFocusedSchema(
+      schema,
+      data,
+      modifiers,
+      evaluated,
+    );
+    return {
+      runModifiers: modifiers,
+      schemaRunResult,
+      evaluated,
+      completeParsePassed,
+    };
+  }
+  return planChanged(schema, data, modifiers);
+}
+
 /**
  * Only a schema run that covered every field can make a test-free suite valid.
  * An unfocused run, or a focused run whose complete parse passed, counts.
@@ -241,7 +277,7 @@ export function useCreateSuiteRunner<
  */
 function useCompleteSchemaPass(
   schemaRunResult: SchemaRunResult[] | undefined,
-  completeParsePassed: boolean,
+  completeParsePassed: boolean | undefined,
 ): boolean {
   if (!isPassing(schemaRunResult)) return false;
   return completeParsePassed || useEarlierSchemaPass();
@@ -395,7 +431,12 @@ function useRunSuiteCallback<
     (suiteCallback as CB)(...args);
 
     IsolateReorderable(
-      runSchemaValidation(schema, schemaRunResult, retainedSchemaFailures),
+      runSchemaValidation(
+        schema,
+        schemaRunResult,
+        retainedSchemaFailures,
+        modifiers.schemaFocus,
+      ),
       undefined,
       {
         // Kept in the tree so rebuilt results still see a complete schema pass.
@@ -415,7 +456,7 @@ function useRunSuiteCallback<
  * Normalizes user-provided modifiers into deterministic sets for O(1) membership checks.
  */
 function useTransformedModifiers<F extends TFieldName, G extends TGroupName>(
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
 ) {
   return {
     ...modifiers,
@@ -468,12 +509,17 @@ function runSchemaValidation<S extends TSchema = undefined>(
   schema: S | undefined,
   schemaRunResult?: SchemaRunResult[],
   retainedSchemaFailures: RetainedSchemaFailure[] = [],
+  schemaFocus?: string[],
 ) {
   // eslint-disable-next-line complexity
   return () => {
     if (!shouldRunSchema(schema) || !schemaRunResult) {
       return;
     }
+
+    // Reports schema failures outside the run's focus without running
+    // the user tests that share their field names.
+    only(schemaFocus);
 
     for (let i = 0; i < schemaRunResult.length; i++) {
       const error = schemaRunResult[i];
@@ -496,8 +542,7 @@ function emitSchemaFailure(
   { path, message }: { path?: readonly string[]; message?: string },
   key: string,
 ) {
-  const fieldName = path?.length ? path.join('.') : ROOT_SCHEMA_FIELD;
-  const schemaTest = test(fieldName, message, () => false, key);
+  const schemaTest = test(schemaFieldName(path), message, () => false, key);
   (schemaTest.data as { schemaPath?: readonly string[] }).schemaPath = path;
 }
 
@@ -529,7 +574,7 @@ function tryParseSchema(
  * 2) if parse succeeds, treat it as the authoritative validation output
  * 3) on expected parse validation failures, fallback to run(raw)
  */
-function runSchemaWithParse(
+export function runSchemaWithParse(
   schema: any,
   data: unknown,
   modifiers: { only?: unknown; skip?: unknown },

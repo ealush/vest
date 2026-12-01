@@ -2,8 +2,8 @@
 import {
   EnforceSchemaError,
   resolveAffected,
-  resolveRelationships,
-  validateRelationshipFields,
+  __resolveRelationships,
+  __validateRelationshipFields,
 } from 'n4s/relationships';
 import {
   asArray,
@@ -87,7 +87,7 @@ function checkSchemaRelationships(schema: unknown, suite: object): void {
 
 function resolveOrDeferFactoryFailure(schema: object): void {
   try {
-    resolveRelationships(schema);
+    __resolveRelationships(schema);
   } catch (error) {
     if (!(error instanceof EnforceSchemaError) || !error.cause) throw error;
   }
@@ -112,7 +112,7 @@ function planRelationshipRun(
       evaluated: () => false,
     };
   }
-  const validation = validateRelationshipFields(
+  const validation = __validateRelationshipFields(
     schema,
     selection.schemaKeys,
     data,

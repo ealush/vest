@@ -266,6 +266,65 @@ describe('executable documentation examples', () => {
     ]);
   });
 
+  it('runs the reuse and path examples as documented', () => {
+    const guide = 'website/docs/guides/schema-relationships.md';
+    const { schema: reused } = executeCodeBlock(guide, 3, {
+      enforce: vest.enforce,
+    }) as {
+      schema: { describe(): unknown };
+    };
+    expect(reused.describe()).toEqual({
+      relationships: [
+        { source: ['password'], target: ['confirm'], effect: 'invalidate' },
+      ],
+    });
+
+    const { schema: paths } = executeCodeBlock(guide, 4, {
+      enforce: vest.enforce,
+    }) as {
+      schema: { describe(): { relationships: unknown[] } };
+    };
+    expect(paths.describe().relationships).toEqual([
+      { source: ['address', 'city'], target: ['zip'], effect: 'invalidate' },
+      { source: ['root'], target: ['zip'], effect: 'invalidate' },
+    ]);
+  });
+
+  it('reports a wrapped declaration at create(), as the guide says', () => {
+    const { enforce, create } = vest;
+    expect(() =>
+      create(
+        () => {},
+        enforce.shape({
+          a: enforce.isString(),
+          b: enforce.optional(enforce.isString().dependsOn($ => $('q'))),
+        }),
+      ),
+    ).toThrow(relationships.EnforceSchemaError);
+  });
+
+  it('selects the documented dependents of a changed row', () => {
+    const { schema } = executeCodeBlock(
+      'website/docs/guides/schema-relationships.md',
+      2,
+      { create: vest.create, enforce: vest.enforce, data: {} },
+    ) as { schema: object };
+    const rows = Array.from({ length: 6 }, () => ({
+      country: 'US',
+      state: 'CA',
+      price: 1,
+    }));
+    expect(
+      n4sRelationships.resolveAffected(schema, 'rows.5.country', {
+        currency: 'USD',
+        rows,
+      }),
+    ).toEqual([
+      ['rows', 5, 'country'],
+      ['rows', 5, 'state'],
+    ]);
+  });
+
   it('runs the Getting Started suite exactly as documented', async () => {
     const checkUsername = vi.fn(async (username: string) => ({
       available: username !== 'taken',

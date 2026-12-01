@@ -18,14 +18,8 @@ export default {
     example: {
       component: 'TanStackFormIntegration',
       description:
-        'Edit name or email, then change the password and see its confirmation revalidate through the relationship adapter.',
-      files: [
-        'DemoApp.tsx',
-        'suite.ts',
-        'relationshipAdapter.ts',
-        'PasswordRelationshipDemo.tsx',
-        'styles.css',
-      ],
+        'Edit either field and use the file tabs to inspect focused change validation and full-form submission validation.',
+      files: ['DemoApp.tsx', 'suite.ts', 'styles.css'],
       sourceExport: 'tanStackFormFiles',
       type: 'sandpack',
     },

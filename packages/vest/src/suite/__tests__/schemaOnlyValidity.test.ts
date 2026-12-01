@@ -97,3 +97,18 @@ it('treats omitted user tests like a test-free suite', () => {
   expect(suite.run({ a: 'x' }).valid).toBe(true);
   expect(suite.run({ a: 1 } as never).valid).toBe(false);
 });
+
+it('invalidates a schema-only suite when a schema field is reset or removed', () => {
+  const schema = enforce.shape({ a: enforce.isString() });
+
+  const reset = create(() => {}, schema);
+  reset.run({ a: 'x' });
+  expect(reset.get().valid).toBe(true);
+  reset.resetField('a');
+  expect(reset.get().valid).toBe(false);
+
+  const removed = create(() => {}, schema);
+  removed.run({ a: 'x' });
+  removed.remove('a');
+  expect(removed.get().valid).toBe(false);
+});

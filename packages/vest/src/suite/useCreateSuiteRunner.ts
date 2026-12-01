@@ -198,6 +198,7 @@ export function useCreateSuiteRunner<
             modifiers: transformedModifiers,
             retainedSchemaFailures,
             schema,
+            schemaFields: schemaFieldsOf(schemaInput),
             schemaPassed,
             schemaRunResult,
             suiteCallback,
@@ -236,6 +237,11 @@ function useCompleteSchemaPass(
 ): boolean {
   if (!schemaRunResult?.every(result => result.pass)) return false;
   return schemaFocus === null || useEarlierSchemaPass();
+}
+
+/** Top-level keys of the schema input; resetting one withdraws a schema pass. */
+function schemaFieldsOf(input: unknown): string[] {
+  return input && typeof input === 'object' ? Object.keys(input) : [];
 }
 
 function useEarlierSchemaPass(): boolean {
@@ -298,6 +304,7 @@ function useRunSuiteCallback<
   args: any[];
   modifiers: ReturnType<typeof useTransformedModifiers<F, G>>;
   schema: S | undefined;
+  schemaFields: string[];
   schemaPassed: boolean;
   schemaRunResult?: SchemaRunResult[];
   retainedSchemaFailures: RetainedSchemaFailure[];
@@ -309,6 +316,7 @@ function useRunSuiteCallback<
     modifiers,
     retainedSchemaFailures,
     schema,
+    schemaFields,
     schemaPassed,
     schemaRunResult,
     suiteCallback,
@@ -327,7 +335,9 @@ function useRunSuiteCallback<
       undefined,
       {
         // Kept in the tree so rebuilt results still see a complete schema pass.
-        ...(schema ? { schemaPassed, schemaValidation: true } : {}),
+        ...(schema
+          ? { schemaFields, schemaPassed, schemaValidation: true }
+          : {}),
         tests: [],
       },
     );

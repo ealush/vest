@@ -9,7 +9,7 @@ import TanStackFormIntegration from '@site/src/components/Sandpack/TanStackFormI
 
 # Vest with TanStack Form
 
-TanStack Form owns field state while an instance-owned Vest suite provides focused change validation and Standard Schema submission validation.
+TanStack Form owns field state while an instance-owned Vest suite provides relationship-aware change validation and Standard Schema submission validation.
 
 ## Installation
 
@@ -32,10 +32,12 @@ The playground loads its tested source directly from the [local compatibility wo
 
 ## Proven capabilities
 
+- asynchronous
 - focused execution
 - input inference
 - multiple issues
 - nested paths
+- race safety
 - retained state
 - synchronous
 

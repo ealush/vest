@@ -18,6 +18,7 @@ import { TestWalker } from '../isolate/IsolateTest/TestWalker';
 import { VestTest } from '../isolate/IsolateTest/VestTest';
 
 import { useOnTestStart, useRegisterSubtree } from '../isolate/registerTests';
+import { useSchemaIsolate } from '../../suiteResult/schemaIsolate';
 import { useRegistryBusEvents } from '../test/TestRegistry';
 
 import { Events } from './BusEvents';
@@ -100,6 +101,7 @@ export function useInitVestBus() {
     useExpireSuiteResultCache();
 
     TestWalker.resetField(fieldName);
+    useClearSchemaPass(fieldName);
   });
 
   VestBus.on('SUITE_RUN_STARTED', () => {});
@@ -126,6 +128,7 @@ export function useInitVestBus() {
     useExpireSuiteResultCache();
 
     TestWalker.removeTestByFieldName(fieldName);
+    useClearSchemaPass(fieldName);
   });
 
   VestBus.on('RESET_SUITE', () => {
@@ -179,3 +182,13 @@ export type Subscribe = {
   ): CB<void>;
   (cb: CB): CB<void>;
 };
+
+/**
+ * Schema fields have no tests to reset, so resetting or removing a top-level
+ * schema field also withdraws the schema-only pass recorded by the last run.
+ */
+function useClearSchemaPass(fieldName: TFieldName) {
+  const data = useSchemaIsolate()?.data;
+  const [topLevel] = String(fieldName).split('.');
+  if (data?.schemaFields?.includes(topLevel)) data.schemaPassed = false;
+}

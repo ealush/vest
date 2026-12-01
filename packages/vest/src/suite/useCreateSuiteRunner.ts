@@ -25,12 +25,15 @@ import {
   TSchema,
   InferSchemaOutput,
 } from '../suiteResult/SuiteResultTypes';
+import {
+  ROOT_SCHEMA_FIELD,
+  useSchemaIsolate,
+} from '../suiteResult/schemaIsolate';
 import { useCreateSuiteResult } from '../suiteResult/suiteResult';
 
 import { SuiteModifiers, SuiteCallbackWithSchema } from './SuiteTypes';
 import {
   RetainedSchemaFailure,
-  ROOT_SCHEMA_FIELD,
   schemaFocusOf,
   useRetainedSchemaFailures,
 } from './retainedSchemaFailures';
@@ -150,11 +153,14 @@ export function useCreateSuiteRunner<
 
     // Schema failures outside this run's focus keep their previous verdict,
     // like user tests that focus leaves out. Read before the new root exists.
+    const schemaFocus = schemaFocusOf(
+      transformedModifiers,
+      isN4sSchema(schema),
+    );
     const retainedSchemaFailures = shouldRunSchema(schema)
-      ? useRetainedSchemaFailures(
-          schemaFocusOf(transformedModifiers, isN4sSchema(schema)),
-        )
+      ? useRetainedSchemaFailures(schemaFocus)
       : [];
+    const schemaPassed = useCompleteSchemaPass(schemaFocus, schemaRunResult);
 
     const callbackInput = getCallbackInput(schemaRunResult, schemaInput);
     const callbackArgs = [callbackInput, ...args.slice(1)] as Parameters<T>;
@@ -192,6 +198,8 @@ export function useCreateSuiteRunner<
             modifiers: transformedModifiers,
             retainedSchemaFailures,
             schema,
+            schemaFields: schemaFieldsOf(schemaInput),
+            schemaPassed,
             schemaRunResult,
             suiteCallback,
             useResolver,
@@ -216,6 +224,28 @@ export function useCreateSuiteRunner<
     if (!suiteResult.isPending()) forgetPendingRun();
     return boundResult;
   };
+}
+
+/**
+ * Only a schema run that covered every field can make a test-free suite valid.
+ * A passing focused run keeps an earlier complete pass, as focus keeps the
+ * verdicts of the tests it leaves out. Read before the new root exists.
+ */
+function useCompleteSchemaPass(
+  schemaFocus: ReturnType<typeof schemaFocusOf>,
+  schemaRunResult: SchemaRunResult[] | undefined,
+): boolean {
+  if (!schemaRunResult?.every(result => result.pass)) return false;
+  return schemaFocus === null || useEarlierSchemaPass();
+}
+
+/** Top-level keys of the schema input; resetting one withdraws a schema pass. */
+function schemaFieldsOf(input: unknown): string[] {
+  return input && typeof input === 'object' ? Object.keys(input) : [];
+}
+
+function useEarlierSchemaPass(): boolean {
+  return !!useSchemaIsolate()?.data?.schemaPassed;
 }
 
 /**
@@ -274,6 +304,8 @@ function useRunSuiteCallback<
   args: any[];
   modifiers: ReturnType<typeof useTransformedModifiers<F, G>>;
   schema: S | undefined;
+  schemaFields: string[];
+  schemaPassed: boolean;
   schemaRunResult?: SchemaRunResult[];
   retainedSchemaFailures: RetainedSchemaFailure[];
   suiteCallback: SuiteCallbackWithSchema<S, T>;
@@ -284,6 +316,8 @@ function useRunSuiteCallback<
     modifiers,
     retainedSchemaFailures,
     schema,
+    schemaFields,
+    schemaPassed,
     schemaRunResult,
     suiteCallback,
     useResolver,
@@ -300,7 +334,10 @@ function useRunSuiteCallback<
       runSchemaValidation(schema, schemaRunResult, retainedSchemaFailures),
       undefined,
       {
-        ...(schema ? { schemaValidation: true } : {}),
+        // Kept in the tree so rebuilt results still see a complete schema pass.
+        ...(schema
+          ? { schemaFields, schemaPassed, schemaValidation: true }
+          : {}),
         tests: [],
       },
     );

@@ -1,7 +1,7 @@
 import { isStringValue } from 'vest-utils';
 import type { StandardSchemaV1 } from 'vest-utils/standardSchemaSpec';
 
-import { ROOT_SCHEMA_FIELD } from '../suite/retainedSchemaFailures';
+import { ROOT_SCHEMA_FIELD } from './schemaIsolate';
 
 const DEFAULT_MESSAGE = 'Validation failed';
 

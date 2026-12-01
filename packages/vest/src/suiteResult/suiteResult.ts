@@ -1,4 +1,4 @@
-import { assign } from 'vest-utils';
+import { assign, isEmpty } from 'vest-utils';
 import { VestRuntime } from 'vestjs-runtime';
 
 import { useSuiteResultCache } from '../core/Runtime';
@@ -16,6 +16,7 @@ import {
 } from './SuiteResultTypes';
 import { suiteSelectors } from './selectors/suiteSelectors';
 import { useProduceSuiteSummary } from './selectors/useProduceSuiteSummary';
+import { useSchemaIsolate } from './schemaIsolate';
 import { standardSchemaIssues } from './standardSchemaIssues';
 
 export function useCreateSuiteResult<
@@ -34,6 +35,7 @@ export function useCreateSuiteResult<
   return useSuiteResultCache<F, G, S, D>(() => {
     // @vx-allow use-use
     const summary = useProduceSuiteSummary<F, G, D, S>();
+    if (useSchemaOnlyPassed(summary.tests)) summary.valid = true;
     summary.run = {
       data: {
         raw: inputData,
@@ -66,6 +68,14 @@ export function useCreateSuiteResult<
 
     return Object.freeze(result);
   });
+}
+
+/**
+ * A test-free suite is valid when its last run passed the whole schema.
+ * Most suites have tests, so that cheaper check comes first.
+ */
+function useSchemaOnlyPassed(tests: object): boolean {
+  return isEmpty(tests) && !!useSchemaIsolate()?.data?.schemaPassed;
 }
 
 export function constructSuiteResultObject<

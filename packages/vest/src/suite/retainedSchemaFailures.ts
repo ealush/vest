@@ -1,9 +1,8 @@
 import { asArray, isStringValue, makeResult } from 'vest-utils';
-import { VestRuntime, Walker } from 'vestjs-runtime';
+import { Walker } from 'vestjs-runtime';
 
 import { VestTest } from '../core/isolate/IsolateTest/VestTest';
-
-export const ROOT_SCHEMA_FIELD = '__root__';
+import { useSchemaIsolate } from '../suiteResult/schemaIsolate';
 
 export type RetainedSchemaFailure = {
   readonly path?: readonly string[];
@@ -50,9 +49,7 @@ export function useRetainedSchemaFailures(
   isEvaluated: ((schemaField: string | undefined) => boolean) | null,
 ): RetainedSchemaFailure[] {
   if (isEvaluated === null) return [];
-  const container = VestRuntime.useAvailableRoot()?.children?.find(
-    child => child?.data?.schemaValidation,
-  );
+  const container = useSchemaIsolate();
   if (!container) return [];
 
   const retained: RetainedSchemaFailure[] = [];

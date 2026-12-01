@@ -233,7 +233,7 @@ function select(
     const seen = ancestors[offset];
     if (!tryEnter(seen, rule)) return;
     if (offset === segments.length) {
-      expand(rule, path, pattern, value, { add, values: new Set() }, seen);
+      expand(rule, path, pattern, value, { add, values: new Map() }, seen);
     } else {
       const info = meta(rule);
       for (const [child, childPattern] of childrenOf(
@@ -283,7 +283,8 @@ function matchChild(
   };
 }
 
-type Expansion = { add: Add; values: Set<object> };
+// `values` guards cyclic data: the lazy rules being expanded for each value.
+type Expansion = { add: Add; values: Map<object, Set<object>> };
 type Parent = {
   kind: string | undefined;
   path: ConcretePath;
@@ -387,10 +388,14 @@ function expandLazyValue(
   { path, pattern }: Parent,
   walk: Expansion,
 ): void {
-  if (walk.values.has(value)) return;
-  walk.values.add(value);
+  // Keyed by value and rule: a lazy() that resolves to another lazy() meets
+  // the same value again with a different rule, which is not a cycle.
+  const active = walk.values.get(value) ?? new Set<object>();
+  if (active.has(child)) return;
+  walk.values.set(value, active);
+  active.add(child);
   expand(child, path, pattern, value, walk, new Set([child]));
-  walk.values.delete(value);
+  active.delete(child);
 }
 
 function expansionKeys(

@@ -343,3 +343,26 @@ it('fans a root reference out through nested collections', () => {
     ['orders', 1, 'items', 0, 'discount'],
   ]);
 });
+
+it('keeps descendants when a lazy() resolves to another lazy() with data present', () => {
+  const Profile = enforce.lazy(() =>
+    enforce.shape({ name: enforce.isString() }),
+  );
+  const schema = enforce.shape({
+    profile: enforce.lazy(() => Profile),
+    greet: enforce.isString().dependsOn($ => $.root('profile', 'name')),
+  });
+  const expected = [['profile'], ['profile', 'name'], ['greet']];
+  expect(resolveAffected(schema, ['profile'], {})).toEqual(expected);
+  expect(
+    resolveAffected(schema, ['profile'], { profile: { name: 'x' } }),
+  ).toEqual(expected);
+
+  const viaOptional = enforce.shape({
+    profile: enforce.lazy(() => enforce.optional(enforce.lazy(() => Profile))),
+    greet: enforce.isString().dependsOn($ => $.root('profile', 'name')),
+  });
+  expect(
+    resolveAffected(viaOptional, ['profile'], { profile: { name: 'x' } }),
+  ).toEqual(expected);
+});

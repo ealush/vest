@@ -113,7 +113,9 @@ type AfterMethods<
 };
 
 // changed() validates only the selected fields, so its output is partial.
-// only(), focus() and get() keep their complete result types.
+// only() and focus() keep their complete result types. get() does too, so
+// after a changed run it returns that run's partial result under the complete
+// type: read the changed run's own result instead.
 type PartialSuiteResult<
   F extends TFieldName,
   G extends TGroupName,

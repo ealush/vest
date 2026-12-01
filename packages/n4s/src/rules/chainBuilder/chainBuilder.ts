@@ -7,7 +7,7 @@ import {
   type Stringable,
 } from 'vest-utils';
 import { StandardSchemaV1 } from 'vest-utils/standardSchemaSpec';
-import { deriveDependency, describeRule } from '../../ruleMeta';
+import { deriveDependency, describeRule, meta } from '../../ruleMeta';
 import type { DependencyResolver } from '../../ruleMeta';
 
 import { RuleInstance } from '../../utils/RuleInstance';
@@ -49,11 +49,13 @@ export function createChainBuilder<T extends RuleInstance<any, any>>(
 
   const add = (p: Predicate): T => {
     chain.push(p);
+    if (chain.length > 1) meta(proxy).chained = true;
     return proxy;
   };
 
   const prepend = (p: Predicate): T => {
     chain.unshift(p);
+    if (chain.length > 1) meta(proxy).chained = true;
     return proxy;
   };
 
@@ -115,6 +117,7 @@ export function createChainBuilder<T extends RuleInstance<any, any>>(
   const message = (msg: Stringable): T => {
     if (msg) {
       lazyMessage = msg;
+      meta(proxy).chained = true;
     }
     return proxy;
   };

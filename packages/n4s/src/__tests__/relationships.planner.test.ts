@@ -250,8 +250,18 @@ it('expands shared ancestor edges once when a large container is selected', () =
     total: enforce.isNumber().dependsOn($ => $('rows')),
   });
   const rows = Array.from({ length: 2000 }, () => ({ name: 'x' }));
-  const data = { total: 0, rows };
+  let lengthReads = 0;
+  const counted = new Proxy(rows, {
+    get(target, prop, receiver) {
+      if (prop === 'length') lengthReads++;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  const data = { total: 0, rows: counted };
   const paths = resolveAffected(schema, ['rows'], data);
+  // Each dependent fans out over the container once, not once per edge.
+  const fanOutReads = lengthReads;
+  expect(fanOutReads).toBeLessThanOrEqual(4);
   const names = new Set(paths.map(path => path.join('.')));
   expect(names.size).toBe(paths.length);
   expect(names.has('total')).toBe(true);
@@ -365,4 +375,24 @@ it('keeps descendants when a lazy() resolves to another lazy() with data present
   expect(
     resolveAffected(viaOptional, ['profile'], { profile: { name: 'x' } }),
   ).toEqual(expected);
+});
+
+it('never reads data getters while fanning out or naming a container', () => {
+  const trap = (key: string) =>
+    Object.defineProperty({}, key, {
+      enumerable: true,
+      get() {
+        throw new Error('data getter ran');
+      },
+    });
+  const schema = enforce.shape({
+    box: enforce.shape({ a: enforce.isString() }),
+    rows: enforce.isArrayOf(enforce.shape({ a: enforce.isString() })),
+    total: enforce.isNumber().dependsOn($ => $('box', 'a')),
+  });
+  expect(resolveAffected(schema, ['box'], trap('box'))).toContainEqual([
+    'total',
+  ]);
+  const rows = [trap('a'), trap('a')];
+  expect(() => resolveAffected(schema, ['rows'], { rows })).not.toThrow();
 });

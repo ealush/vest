@@ -11,6 +11,8 @@ import {
 
 export class EnforceSchemaError extends Error {
   name = 'EnforceSchemaError';
+  /** Set when a lazy() factory failed, which may succeed once it is ready. */
+  lazyFactory?: boolean;
 }
 
 type Reference = { path: SchemaPath; rooted: boolean };
@@ -285,10 +287,12 @@ function resolveLazy(resolve: unknown, path: SchemaPath): unknown {
     return resolve();
   } catch (cause) {
     const detail = cause instanceof Error ? `: ${cause.message}` : '';
-    throw new EnforceSchemaError(
+    const error = new EnforceSchemaError(
       `${path.length ? `"${renderPath(path)}"` : 'The schema root'} lazy() factory failed${detail}`,
       { cause },
     );
+    error.lazyFactory = true;
+    throw error;
   }
 }
 

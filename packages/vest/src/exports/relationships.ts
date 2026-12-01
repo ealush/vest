@@ -89,7 +89,8 @@ function resolveOrDeferFactoryFailure(schema: object): void {
   try {
     __resolveRelationships(schema);
   } catch (error) {
-    if (!(error instanceof EnforceSchemaError) || !error.cause) throw error;
+    if (!(error instanceof EnforceSchemaError && error.lazyFactory))
+      throw error;
   }
 }
 

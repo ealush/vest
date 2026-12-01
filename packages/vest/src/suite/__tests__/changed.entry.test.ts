@@ -135,3 +135,17 @@ it('does not report a skipped nested path twice in a validated changed run', asy
   expect(errors).toEqual([]);
   expect(result.hasErrors('address.zip' as never)).toBe(true);
 });
+
+it('still reports a throwing dependency resolver when the suite is created', () => {
+  expect(() =>
+    create(
+      () => {},
+      enforce.shape({
+        a: enforce.isString(),
+        b: enforce.isString().dependsOn(() => {
+          throw new Error('broken resolver');
+        }),
+      }),
+    ),
+  ).toThrow(/dependency resolver failed/);
+});

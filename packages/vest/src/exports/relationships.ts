@@ -189,10 +189,14 @@ function fullSchemaPlan(
       'suite.changed() needs a synchronous schema with parse() or run()',
     );
   }
+  // The fallback runs the whole schema, so a skipped field's fresh failure is
+  // dropped here: the run keeps that field's earlier verdict instead.
   const schemaResults = runSchemaWithParse(
     synchronousSchema(schema, executable),
     data,
     {},
+  ).filter(
+    result => result.pass || !isSkipped(schemaFieldName(result.path), skip),
   );
   const asyncResults = schemaResults.filter(result => isPromise(result.type));
   if (asyncResults.length) {

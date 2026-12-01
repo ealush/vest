@@ -71,3 +71,21 @@ it('creates suites without a schema or with a foreign schema as before', () => {
     create(() => {}, { run: () => ({ pass: true }) } as never),
   ).not.toThrow();
 });
+
+it('does not report a skipped field twice in a changed fallback run', async () => {
+  const errors: unknown[] = [];
+  const onError = (error: unknown) => errors.push(error);
+  process.on('uncaughtException', onError);
+  const suite = create(
+    () => {},
+    enforce.partial({ a: enforce.isString(), b: enforce.isString() }),
+  );
+  const data = { a: 'x', b: 1 } as never;
+  suite.run(data);
+  const result = suite.changed('a').focus({ skip: 'b' }).run(data);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  process.off('uncaughtException', onError);
+
+  expect(errors).toEqual([]);
+  expect(result.hasErrors('b')).toBe(true);
+});

@@ -137,3 +137,19 @@ it('needs an earlier complete pass when only the focused fallback passes', () =>
   expect(suite.run({ a: 'x', b: 'y' }).valid).toBe(true);
   expect(suite.only('a').run(bad).valid).toBe(true);
 });
+
+it('does not throw on a focused run when an unfocused rule throws on partial data', () => {
+  enforce.extend({
+    isSafeLen: (v: unknown) => {
+      if (typeof v !== 'string') throw new RangeError(`unexpected ${typeof v}`);
+      return v.length < 10;
+    },
+  });
+  const suite = create(
+    () => {
+      test('a', () => true);
+    },
+    enforce.shape({ a: enforce.isString(), b: (enforce as any).isSafeLen() }),
+  );
+  expect(() => suite.only('a').run({ a: 'x', b: 5 } as never)).not.toThrow();
+});

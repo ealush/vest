@@ -287,10 +287,23 @@ function runFocusedSchema(
   if (!shouldRunSchema(schema)) return [undefined, false];
   if (schemaFocus !== null) {
     // Only the output is needed, so a failure skips run()'s failure details.
-    const complete = tryParseSchema(schema, data);
+    // The attempt is an optimisation: a rule that throws on partial data must
+    // not break a run whose focus never reaches that rule.
+    const complete = tryCompleteParse(schema, data);
     if (isPassing(complete)) return [complete, true];
   }
   return [runSchemaWithParse(schema, data, modifiers), schemaFocus === null];
+}
+
+function tryCompleteParse(
+  schema: unknown,
+  data: unknown,
+): SchemaRunResult[] | null {
+  try {
+    return tryParseSchema(schema, data);
+  } catch {
+    return null;
+  }
 }
 
 function isPassing(

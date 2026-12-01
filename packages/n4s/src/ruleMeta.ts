@@ -104,9 +104,11 @@ type FieldData<S> = {
 };
 
 // A path is valid when each segment is a key of the data type at that level.
-// Unions (from compound rules) accept a key of any member. Unknown data,
-// arrays (numeric segments), records and dynamic names (`string`) cannot be
-// checked here and are left to the runtime check.
+// Unions (from compound rules) accept a key of any member. Tuples accept only
+// their positions; lists (`isArrayOf`) have no nameable members, so any
+// segment into them is rejected. Unknown data, records (string index
+// signatures) and dynamic names (`string`) cannot be checked here and are left
+// to the runtime check.
 type InvalidPath<P, D> = P extends readonly [
   infer H extends string,
   ...infer Rest extends string[],
@@ -115,19 +117,33 @@ type InvalidPath<P, D> = P extends readonly [
     ? never
     : string extends H
       ? never
-      : H extends KeyOf<D>
-        ? InvalidPath<Rest, NonNullable<ValueAt<D, H>>>
-        : P
+      : true extends IsRecord<D>
+        ? never
+        : H extends KeyOf<D>
+          ? InvalidPath<Rest, NonNullable<ValueAt<D, H>>>
+          : P
   : never;
 
-type KeyOf<D> = D extends readonly unknown[]
-  ? `${number}`
+type IsRecord<D> = D extends readonly unknown[]
+  ? false
   : D extends object
-    ? keyof D & string
+    ? string extends keyof D
+      ? true
+      : false
+    : false;
+
+type KeyOf<D> = D extends readonly unknown[]
+  ? number extends D['length']
+    ? never
+    : Exclude<keyof D, keyof unknown[]> & string
+  : D extends object
+    ? `${Extract<keyof D, string | number>}`
     : never;
 
 type ValueAt<D, H extends string> = D extends readonly unknown[]
-  ? D[number]
+  ? H extends keyof D
+    ? D[H]
+    : never
   : D extends object
     ? H extends keyof D
       ? D[H]

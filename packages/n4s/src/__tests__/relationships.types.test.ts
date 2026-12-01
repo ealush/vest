@@ -69,7 +69,21 @@ it('checks nested paths against the referenced field data', () => {
   });
   enforce.shape({
     rows: enforce.isArrayOf(enforce.shape({ a: enforce.isString() })),
+    // @ts-expect-error list members cannot be named, the runtime rejects it
     total: enforce.isNumber().dependsOn($ => $('rows', '0', 'a')),
+  });
+});
+
+it('accepts only real tuple positions and numeric shape keys', () => {
+  enforce.shape({
+    pair: enforce.tuple(enforce.isString(), enforce.isString()),
+    ok: enforce.isString().dependsOn($ => $('pair', '1')),
+    // @ts-expect-error a 2-tuple has no position 7
+    bad: enforce.isString().dependsOn($ => $('pair', '7')),
+  });
+  enforce.shape({
+    1: enforce.isString(),
+    two: enforce.isString().dependsOn($ => $('1')),
   });
 });
 

@@ -168,7 +168,6 @@ export type RuleMeta = {
   kind?: string;
   children?: unknown;
   declarations: DependencyResolver[];
-  chained?: boolean;
 };
 
 const rules = new WeakMap<object, RuleMeta>();

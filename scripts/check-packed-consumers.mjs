@@ -1,9 +1,17 @@
 import { execFileSync } from 'node:child_process';
+/**
+ * Packs the built packages and checks that TypeScript consumers resolve them.
+ * It packs whatever `dist` exists, so run `yarn build` first; the script
+ * refuses to run when a package's sources are newer than its build.
+ */
 import {
   mkdtempSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,6 +26,69 @@ const current = JSON.parse(
 const minimum = '5.4.5';
 const packages = ['context', 'vest-utils', 'vestjs-runtime', 'n4s', 'vest'];
 
+function newestMtime(directory) {
+  let newest = 0;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const file = path.join(directory, entry.name);
+    newest = Math.max(
+      newest,
+      entry.isDirectory() ? newestMtime(file) : statSync(file).mtimeMs,
+    );
+  }
+  return newest;
+}
+
+function assertBuildIsCurrent() {
+  for (const name of packages) {
+    const base = path.join(root, 'packages', name);
+    if (
+      newestMtime(path.join(base, 'src')) > newestMtime(path.join(base, 'dist'))
+    ) {
+      throw new Error(
+        `packages/${name} has changes newer than its build; run yarn build first`,
+      );
+    }
+  }
+}
+
+// Every copy of a local package in the install tree must come from its
+// tarball. A copy from the registry means a local version stopped satisfying a
+// sibling's range and npm quietly installed another one.
+function addCopy(copies, name, node) {
+  if (!packages.includes(name) || node.resolved === undefined) return;
+  copies.set(name, [...(copies.get(name) ?? []), node.resolved]);
+}
+
+function collectCopies(dependencies, copies = new Map()) {
+  for (const [name, node] of Object.entries(dependencies ?? {})) {
+    addCopy(copies, name, node);
+    collectCopies(node.dependencies, copies);
+  }
+  return copies;
+}
+
+function isTarball(resolved, archive) {
+  return (
+    resolved.startsWith('file:') &&
+    realpathSync(resolved.slice('file:'.length)) === archive
+  );
+}
+
+function assertLocalTarballs(archives) {
+  const copies = collectCopies(
+    JSON.parse(run('npm', ['ls', '--all', '--json'])).dependencies,
+  );
+  packages.forEach((name, index) => {
+    const resolved = copies.get(name) ?? [];
+    const archive = realpathSync(archives[index]);
+    if (resolved.length !== 1 || !isTarball(resolved[0], archive)) {
+      throw new Error(
+        `${name} must be installed once, from its tarball; npm ls resolved: ${JSON.stringify(resolved)}`,
+      );
+    }
+  });
+}
+
 function run(command, args, cwd = temporary) {
   return execFileSync(command, args, {
     cwd,
@@ -27,6 +98,7 @@ function run(command, args, cwd = temporary) {
 }
 
 try {
+  assertBuildIsCurrent();
   const tarballs = path.join(temporary, 'tarballs');
   mkdirSync(tarballs);
   const archives = packages.map(name => {
@@ -53,6 +125,7 @@ try {
     'typescript-current@npm:typescript@' + current,
     'typescript-minimum@npm:typescript@' + minimum,
   ]);
+  assertLocalTarballs(archives);
   const fixture = readFileSync(
     path.join(root, 'scripts/fixtures/relationships-consumer.mts'),
     'utf8',

@@ -1,5 +1,6 @@
 /** Opt-in suite.changed() support. */
 import {
+  EnforceSchemaError,
   resolveAffected,
   resolveRelationships,
   validateRelationshipFields,
@@ -76,10 +77,20 @@ function planRun<
 
 // Resolving the graph at create() reports an unknown reference before any
 // run. It runs no validators, caches the graph for later plans, and skips
-// the copy that describe() returns.
+// the copy that describe() returns. A lazy() factory that fails here may just
+// refer to a binding that is not initialised yet, so that failure waits for
+// the first changed() call, which resolves the graph again.
 function checkSchemaRelationships(schema: unknown, suite: object): void {
-  if (isN4sRule(schema)) resolveRelationships(schema);
+  if (isN4sRule(schema)) resolveOrDeferFactoryFailure(schema);
   rememberSuite(suite, isN4sRule(schema) ? schema : undefined);
+}
+
+function resolveOrDeferFactoryFailure(schema: object): void {
+  try {
+    resolveRelationships(schema);
+  } catch (error) {
+    if (!(error instanceof EnforceSchemaError) || !error.cause) throw error;
+  }
 }
 
 function planRelationshipRun(

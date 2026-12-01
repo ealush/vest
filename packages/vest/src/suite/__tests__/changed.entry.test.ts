@@ -89,3 +89,23 @@ it('does not report a skipped field twice in a changed fallback run', async () =
   expect(errors).toEqual([]);
   expect(result.hasErrors('b')).toBe(true);
 });
+
+it('defers a failing lazy() factory at create() to the first changed() call', () => {
+  let ready = false;
+  const schema = enforce.shape({
+    child: enforce.lazy(() => {
+      if (!ready) throw new ReferenceError("Cannot access 'later'");
+      return enforce.shape({ name: enforce.isString() });
+    }),
+    other: enforce.isString().dependsOn($ => $.root('child', 'name')),
+  });
+  const suite = create(() => test('other', () => true), schema);
+
+  expect(() => suite.changed('other').run({} as never)).toThrow(
+    EnforceSchemaError,
+  );
+  ready = true;
+  expect(() =>
+    suite.changed('other').run({ child: { name: 'x' }, other: 'y' }),
+  ).not.toThrow();
+});

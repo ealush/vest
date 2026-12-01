@@ -45,7 +45,11 @@ A failure of the input as a whole (for example, a non-object passed to an object
 
 ## Schema-only validity
 
-A complete passing schema can now make a suite valid even when its callback declares no user tests. Passing a focused subset is insufficient for a schema-only suite: a suite with no tests is invalid by default, and a focused run cannot establish validity on its own. A focused run whose schema results pass keeps an earlier complete pass, as focus keeps the verdicts of the tests it leaves out. A failing run drops it until the next complete pass.
+A complete passing schema can now make a suite valid even when its callback declares no user tests. A suite with no tests is invalid by default, so a focused run counts only when its schema parse of the whole input passes (this is what `only()` and `focus()` try first). When that complete parse fails, the focused fields are checked instead, and a passing focused check cannot establish validity on its own: it keeps an earlier complete pass, as focus keeps the verdicts of the tests it leaves out. A failing run drops it until the next complete pass.
+
+## Complete parsed output from focused runs
+
+`only()` and `focus()` runs now give the suite callback and `result.value` the complete parsed output when the whole input passes the schema, matching their types. Previously, fields outside the focus kept their input form, so a field parsed with `toNumber()` could still be a string. When a field outside the focus fails the schema, the output stays best effort, as before: focused fields parsed and the others as they were passed in. A passing focused run now parses the whole input once. For wide schemas a focused run therefore costs about as much schema work as a complete run, and when the complete parse fails the focused fields are parsed again. Reusing the parsed output of unchanged fields is tracked in [#1362](https://github.com/ealush/vest/issues/1362).
 
 # Upgrading from V5 to V6
 

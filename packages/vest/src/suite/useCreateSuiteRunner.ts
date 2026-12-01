@@ -141,9 +141,16 @@ export function useCreateSuiteRunner<
     };
 
     const schemaInput = args[0];
-    const schemaRunResult = shouldRunSchema(schema)
-      ? runSchemaWithParse(schema, schemaInput, transformedModifiers)
-      : undefined;
+    const schemaFocus = schemaFocusOf(
+      transformedModifiers,
+      isN4sSchema(schema),
+    );
+    const [schemaRunResult, completeParsePassed] = runFocusedSchema(
+      schema,
+      schemaInput,
+      transformedModifiers,
+      schemaFocus,
+    );
 
     const parsedDataChunk = getParsedDataChunk(schemaRunResult);
 
@@ -153,14 +160,13 @@ export function useCreateSuiteRunner<
 
     // Schema failures outside this run's focus keep their previous verdict,
     // like user tests that focus leaves out. Read before the new root exists.
-    const schemaFocus = schemaFocusOf(
-      transformedModifiers,
-      isN4sSchema(schema),
-    );
     const retainedSchemaFailures = shouldRunSchema(schema)
       ? useRetainedSchemaFailures(schemaFocus)
       : [];
-    const schemaPassed = useCompleteSchemaPass(schemaFocus, schemaRunResult);
+    const schemaPassed = useCompleteSchemaPass(
+      schemaRunResult,
+      completeParsePassed,
+    );
 
     const callbackInput = getCallbackInput(schemaRunResult, schemaInput);
     const callbackArgs = [callbackInput, ...args.slice(1)] as Parameters<T>;
@@ -228,15 +234,17 @@ export function useCreateSuiteRunner<
 
 /**
  * Only a schema run that covered every field can make a test-free suite valid.
- * A passing focused run keeps an earlier complete pass, as focus keeps the
- * verdicts of the tests it leaves out. Read before the new root exists.
+ * An unfocused run, or a focused run whose complete parse passed, counts.
+ * Otherwise a passing focused fallback keeps an earlier complete pass, as
+ * focus keeps the verdicts of the tests it leaves out. Read before the new
+ * root exists.
  */
 function useCompleteSchemaPass(
-  schemaFocus: ReturnType<typeof schemaFocusOf>,
   schemaRunResult: SchemaRunResult[] | undefined,
+  completeParsePassed: boolean,
 ): boolean {
-  if (!schemaRunResult?.every(result => result.pass)) return false;
-  return schemaFocus === null || useEarlierSchemaPass();
+  if (!isPassing(schemaRunResult)) return false;
+  return completeParsePassed || useEarlierSchemaPass();
 }
 
 /** Top-level keys of the schema input; resetting one withdraws a schema pass. */
@@ -249,12 +257,68 @@ function useEarlierSchemaPass(): boolean {
 }
 
 /**
+ * Runs the schema for a focused (only/skip) run. See docs/focus.md.
+ *
+ * Contract: the callback input and result value are typed as the complete
+ * parsed output, while reporting covers only the focused fields. A field's
+ * parsed form exists only after its rule has run on it, and the focused parse
+ * runs only the focused fields' rules, so the complete output needs a full
+ * parse.
+ * - The complete parse runs first. When it passes there is nothing to report,
+ *   and its output has the complete parsed shape.
+ * - When it fails, its failures cannot be reported: n4s fails fast, so a
+ *   failure outside the focus may hide a focused one. The focused parse then
+ *   reports the focused fields, and the output is best effort: focused fields
+ *   parsed and the others as they were passed in. Unfocused fields keep their
+ *   previous verdict, and sanitizing them is the application's concern.
+ *
+ * Cost: a passing focused run parses the whole input once, as a full run
+ * does, so focus no longer narrows schema work. When the complete parse
+ * fails, the focused parse runs too: the complete attempt stops at its first
+ * failure and skips run()'s failure details.
+ * Reusing the output of unchanged fields could narrow it again (#1362).
+ */
+function runFocusedSchema(
+  schema: unknown,
+  data: unknown,
+  modifiers: { only?: unknown; skip?: unknown },
+  schemaFocus: ReturnType<typeof schemaFocusOf>,
+): [SchemaRunResult[] | undefined, boolean] {
+  if (!shouldRunSchema(schema)) return [undefined, false];
+  if (schemaFocus !== null) {
+    // Only the output is needed, so a failure skips run()'s failure details.
+    // The attempt is an optimisation: a rule that throws on partial data must
+    // not break a run whose focus never reaches that rule.
+    const complete = tryCompleteParse(schema, data);
+    if (isPassing(complete)) return [complete, true];
+  }
+  return [runSchemaWithParse(schema, data, modifiers), schemaFocus === null];
+}
+
+function tryCompleteParse(
+  schema: unknown,
+  data: unknown,
+): SchemaRunResult[] | null {
+  try {
+    return tryParseSchema(schema, data);
+  } catch {
+    return null;
+  }
+}
+
+function isPassing(
+  results: SchemaRunResult[] | null | undefined,
+): results is SchemaRunResult[] {
+  return !!results?.every(result => result.pass);
+}
+
+/**
  * Resolves the partial parsed data chunk from the schema run payload.
  */
 function getParsedDataChunk(
   schemaRunResult: SchemaRunResult[] | undefined,
 ): unknown {
-  if (!schemaRunResult || schemaRunResult.some(result => !result.pass)) {
+  if (!isPassing(schemaRunResult)) {
     return {};
   }
 
@@ -283,7 +347,7 @@ function getCallbackInput(
   schemaRunResult: SchemaRunResult[] | undefined,
   fallback: unknown,
 ): unknown {
-  if (!schemaRunResult || schemaRunResult.some(result => !result.pass)) {
+  if (!isPassing(schemaRunResult)) {
     return fallback;
   }
 

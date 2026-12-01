@@ -513,3 +513,12 @@ it('describes a shape from its fields as first described; mutating them is unsup
     { source: ['a'], target: ['b'], effect: 'invalidate' },
   ]);
 });
+
+it('rejects a tuple index with a leading zero', () => {
+  const schema = enforce.shape({
+    pair: enforce.tuple(enforce.isString(), enforce.isString()),
+    // @ts-expect-error '01' is not a tuple position; the runtime rejects it too
+    x: enforce.isString().dependsOn($ => $('pair', '01')),
+  });
+  expect(() => schema.describe()).toThrow(/unknown field "pair.01"/);
+});

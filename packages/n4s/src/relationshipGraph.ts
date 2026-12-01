@@ -409,7 +409,9 @@ function tupleStep(
   keys: string[];
 } {
   return {
-    next: /^\d+$/.test(segment) ? [args[Number(segment)]].filter(Boolean) : [],
+    next: /^(0|[1-9]\d*)$/.test(segment)
+      ? [args[Number(segment)]].filter(Boolean)
+      : [],
     keys: [],
   };
 }

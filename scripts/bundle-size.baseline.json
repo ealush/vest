@@ -1,11 +1,11 @@
 {
   "minimal suite (create, test, enforce)": {
-    "minified": 63735,
-    "gzip": 20876
+    "minified": 63790,
+    "gzip": 20896
   },
   "schema suite (create, test, enforce.shape)": {
-    "minified": 63768,
-    "gzip": 20894
+    "minified": 63823,
+    "gzip": 20914
   },
   "n4s only (enforce)": {
     "minified": 20428,

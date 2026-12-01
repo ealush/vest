@@ -51,6 +51,10 @@ A complete passing schema can now make a suite valid even when its callback decl
 
 `only()` and `focus()` runs now give the suite callback and `result.value` the complete parsed output when the whole input passes the schema, matching their types. Previously, fields outside the focus kept their input form, so a field parsed with `toNumber()` could still be a string. When a field outside the focus fails the schema, the output stays best effort, as before: focused fields parsed and the others as they were passed in. A passing focused run now parses the whole input once. For wide schemas a focused run therefore costs about as much schema work as a complete run, and when the complete parse fails the focused fields are parsed again. Reusing the parsed output of unchanged fields is tracked in [#1362](https://github.com/ealush/vest/issues/1362).
 
+## Reserved rule names: `describe` and `dependsOn`
+
+Rule chains now provide `dependsOn()` and `describe()` methods for schema relationships. These names are reserved on chains: a custom rule registered with `enforce.extend({ describe })` or `enforce.extend({ dependsOn })` is shadowed by the built-in method. Rename such rules before upgrading.
+
 # Upgrading from V5 to V6
 
 Vest brings significant improvements to the API, focusing on better developer experience, type safety, and standard compliance.

@@ -41,7 +41,7 @@ These rules are available in `enforce`:
 
 ## enforce.shape() - Lean schema validation.
 
-`enforce.shape()` validates the structure of an object.
+`enforce.shape()` validates the structure of an object. Treat the fields object as fixed once the shape is made: to add a field, make a new shape. Mutating the object afterwards is unsupported, and the relationship graph that `describe()` returns is computed once per shape.
 
 ```js
 enforce({

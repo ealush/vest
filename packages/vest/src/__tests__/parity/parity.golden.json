@@ -20,11 +20,12 @@
           "valid": true
         }
       },
-      "valid": false,
-      "issues": [],
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "valid": true,
+      "value": {
+        "username": "free"
+      },
+      "isValid": true,
+      "isPending": false
     },
     {
       "label": "after",
@@ -46,11 +47,12 @@
           "valid": true
         }
       },
-      "valid": false,
-      "issues": [],
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "valid": true,
+      "value": {
+        "username": "free"
+      },
+      "isValid": true,
+      "isPending": false
     }
   ],
   "async: awaited results": [
@@ -510,18 +512,18 @@
       "label": "reordered while focused out",
       "errorCount": 1,
       "warnCount": 0,
-      "testCount": 2,
+      "testCount": 3,
       "pendingCount": 0,
       "errors": [
         {
-          "fieldName": "rows.1.v",
+          "fieldName": "rows.0.v",
           "message": "required"
         }
       ],
       "warnings": [],
       "groups": {},
       "tests": {
-        "rows.1.v": {
+        "rows.0.v": {
           "errorCount": 1,
           "warnCount": 0,
           "testCount": 1,
@@ -529,6 +531,15 @@
           "errors": ["required"],
           "warnings": [],
           "valid": false
+        },
+        "rows.1.v": {
+          "errorCount": 0,
+          "warnCount": 0,
+          "testCount": 1,
+          "pendingCount": 0,
+          "errors": [],
+          "warnings": [],
+          "valid": true
         },
         "other": {
           "errorCount": 0,
@@ -544,7 +555,7 @@
       "issues": [
         {
           "message": "required",
-          "path": ["rows.1.v"]
+          "path": ["rows.0.v"]
         }
       ],
       "isValid": false,
@@ -2564,14 +2575,28 @@
     },
     {
       "label": "",
-      "errorCount": 0,
+      "errorCount": 1,
       "warnCount": 0,
-      "testCount": 0,
+      "testCount": 1,
       "pendingCount": 0,
-      "errors": [],
+      "errors": [
+        {
+          "fieldName": "b"
+        }
+      ],
       "warnings": [],
       "groups": {},
-      "tests": {},
+      "tests": {
+        "b": {
+          "errorCount": 1,
+          "warnCount": 0,
+          "testCount": 1,
+          "pendingCount": 0,
+          "errors": [],
+          "warnings": [],
+          "valid": false
+        }
+      },
       "valid": false,
       "issues": [],
       "types": {
@@ -2867,11 +2892,15 @@
     },
     {
       "label": "only a",
-      "errorCount": 0,
+      "errorCount": 1,
       "warnCount": 0,
-      "testCount": 1,
+      "testCount": 2,
       "pendingCount": 0,
-      "errors": [],
+      "errors": [
+        {
+          "fieldName": "b"
+        }
+      ],
       "warnings": [],
       "groups": {},
       "tests": {
@@ -2883,13 +2912,19 @@
           "errors": [],
           "warnings": [],
           "valid": true
+        },
+        "b": {
+          "errorCount": 1,
+          "warnCount": 0,
+          "testCount": 1,
+          "pendingCount": 0,
+          "errors": [],
+          "warnings": [],
+          "valid": false
         }
       },
-      "valid": true,
-      "value": {
-        "a": "x",
-        "b": 1
-      },
+      "valid": false,
+      "issues": [],
       "types": {
         "input": {
           "a": "x",
@@ -2900,8 +2935,9 @@
           "b": 1
         }
       },
-      "isValid": true,
-      "isPending": false
+      "isValid": false,
+      "isPending": false,
+      "value": "<undefined>"
     },
     {
       "label": "only b",

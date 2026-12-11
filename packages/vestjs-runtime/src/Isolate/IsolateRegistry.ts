@@ -1,5 +1,6 @@
 import { Nullable, isEmptySet, isNotEmptySet, isNullish } from 'vest-utils';
 
+import { closestExists } from '../IsolateWalker';
 import { useAvailableRoot } from '../VestRuntime';
 import { TIsolate } from './Isolate';
 
@@ -30,8 +31,21 @@ export function useUpdateRegistry(
 
   if (!root) return;
 
+  // A root's registry only indexes isolates in that root's own tree. An
+  // isolate from an earlier tree (such as a pending test that a newer run
+  // cancels) can still change status while this root is active; it is removed
+  // rather than indexed, so it never counts toward this root's state.
+  const isInTree = closestExists(isolate, node => node === root);
+
   for (const key in predicates) {
-    useUpdateCategoryInRegistry(root, key, predicates[key], isolate);
+    const config = predicates[key];
+
+    setIndexMembership(
+      useEnsureRegistryIndex(root, key),
+      config.getKey(isolate),
+      isolate,
+      isInTree && config.predicate(isolate),
+    );
   }
 }
 
@@ -95,16 +109,12 @@ function useGetAvailableRoot(): TIsolate | undefined {
   }
 }
 
-function useUpdateCategoryInRegistry(
-  root: TIsolate,
-  category: string,
-  config: RegistryCategoryConfig,
+function setIndexMembership(
+  index: RegistryIndex,
+  key: Nullable<string>,
   isolate: TIsolate,
+  isMatching: boolean,
 ) {
-  const isMatching = config.predicate(isolate);
-  const index = useEnsureRegistryIndex(root, category);
-  const key = config.getKey(isolate);
-
   if (isMatching) {
     useAddNodeToRegistryIndex(index, key, isolate);
   } else {

@@ -82,6 +82,10 @@ The registry is **reactive**. It re-evaluates its state whenever relevant events
 3.  **Cross-Suite Reconciliation**: When a tree is reprocessed or merged.
 4.  **Field Removal**: When `REMOVE_FIELD` is emitted, the registry cleans up all indexed categories for a specific field.
 
+### Tree membership
+
+A root's registry indexes only isolates in that root's own tree. An isolate from an earlier tree can still change status while a newer root is active: when a run overlaps a pending async test, the new run cancels the old test. Such an isolate is removed from every category instead of being indexed, so it never counts toward the active root's state. Isolates that a run reuses from history are attached to the new tree, so they are indexed as usual.
+
 ---
 
 ## 🛠️ APIs
@@ -109,7 +113,7 @@ useUpdateRegistry(
 
 Evaluates all predicates and updates the registry. For each category:
 
-- Calls `config.predicate(isolate)` to check if it matches
+- Calls `config.predicate(isolate)` to check if it matches; an isolate outside the active root's tree never matches
 - Calls `config.getKey(isolate)` to determine the index key
 - Adds to or removes from the appropriate registry index
 

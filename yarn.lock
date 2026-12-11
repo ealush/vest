@@ -12921,7 +12921,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"n4s@^6.2.2, n4s@workspace:packages/n4s":
+"n4s@^6.2.3, n4s@workspace:packages/n4s":
   version: 0.0.0-use.local
   resolution: "n4s@workspace:packages/n4s"
   dependencies:
@@ -17405,14 +17405,14 @@ __metadata:
   resolution: "vest@workspace:packages/vest"
   dependencies:
     context: ^4.0.18
-    n4s: ^6.2.2
+    n4s: ^6.2.3
     vest-utils: ^2.0.18
-    vestjs-runtime: ^2.0.18
+    vestjs-runtime: ^2.0.19
     vitest: ^4.0.18
   languageName: unknown
   linkType: soft
 
-"vestjs-runtime@^2.0.18, vestjs-runtime@workspace:packages/vestjs-runtime":
+"vestjs-runtime@^2.0.19, vestjs-runtime@workspace:packages/vestjs-runtime":
   version: 0.0.0-use.local
   resolution: "vestjs-runtime@workspace:packages/vestjs-runtime"
   dependencies:

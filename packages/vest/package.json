@@ -1,6 +1,6 @@
 {
   "name": "vest",
-  "version": "6.3.4",
+  "version": "6.3.5",
   "description": "TypeScript validation-state framework for complex forms: incremental, async, conditional, client and server.",
   "license": "MIT",
   "author": "ealush",
@@ -45,9 +45,9 @@
   ],
   "dependencies": {
     "context": "^4.0.18",
-    "n4s": "^6.2.2",
+    "n4s": "^6.2.3",
     "vest-utils": "^2.0.18",
-    "vestjs-runtime": "^2.0.18"
+    "vestjs-runtime": "^2.0.19"
   },
   "devDependencies": {
     "vitest": "^4.0.18"

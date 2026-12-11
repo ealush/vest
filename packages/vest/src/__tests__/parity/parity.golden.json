@@ -20,11 +20,12 @@
           "valid": true
         }
       },
-      "valid": false,
-      "issues": [],
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "valid": true,
+      "value": {
+        "username": "free"
+      },
+      "isValid": true,
+      "isPending": false
     },
     {
       "label": "after",
@@ -46,11 +47,12 @@
           "valid": true
         }
       },
-      "valid": false,
-      "issues": [],
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "valid": true,
+      "value": {
+        "username": "free"
+      },
+      "isValid": true,
+      "isPending": false
     }
   ],
   "async: awaited results": [

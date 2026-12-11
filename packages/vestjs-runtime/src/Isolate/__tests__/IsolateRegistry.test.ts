@@ -61,3 +61,60 @@ describe('IsolateRegistry key lookup', () => {
     });
   });
 });
+
+describe('IsolateRegistry tree membership', () => {
+  const predicates = {
+    tests: {
+      predicate: () => true,
+      getKey: (node: any) => node.data.fieldName,
+    },
+  };
+
+  it('should not index an isolate from another tree', () => {
+    let staleIsolate: any;
+
+    VestRuntime.Run(
+      VestRuntime.createRef({} as IReconciler, value => value),
+      () => {
+        Isolate.create('root', () => {
+          staleIsolate = Isolate.create('test', () => {}, {
+            fieldName: 'name',
+          });
+        });
+      },
+    );
+
+    VestRuntime.Run(
+      VestRuntime.createRef({} as IReconciler, value => value),
+      () => {
+        Isolate.create('root', () => {
+          const isolate = Isolate.create('test', () => {}, {
+            fieldName: 'name',
+          });
+          useUpdateRegistry(isolate, predicates);
+          useUpdateRegistry(staleIsolate, predicates);
+
+          expect(Array.from(useGetFromRegistry('tests', 'name'))).toEqual([
+            isolate,
+          ]);
+        });
+      },
+    );
+  });
+
+  it('should remove an indexed isolate once it leaves the tree', () => {
+    const stateRef = VestRuntime.createRef({} as IReconciler, value => value);
+
+    VestRuntime.Run(stateRef, () => {
+      Isolate.create('root', () => {
+        const isolate = Isolate.create('test', () => {}, { fieldName: 'name' });
+        useUpdateRegistry(isolate, predicates);
+        expect(useHasFromRegistry('tests', 'name')).toBe(true);
+
+        isolate.parent = null;
+        useUpdateRegistry(isolate, predicates);
+        expect(useHasFromRegistry('tests', 'name')).toBe(false);
+      });
+    });
+  });
+});

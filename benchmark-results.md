@@ -2,62 +2,67 @@
 
 | Suite                             | Benchmark                          | Ops/sec (Hz) | P99 (ms) | Margin of Error | Diff (Abs) | Diff (%) |
 | :-------------------------------- | :--------------------------------- | :----------- | :------- | :-------------- | :--------- | :------- |
-| Reconciler & History Diffing      | Reconciler (Stable List)           | **7.389**    | 154.82   | 3.98%           | 0          | 0.00%    |
-| Reconciler & History Diffing      | Reconciler (Full Invalidation)     | **7.246**    | 194.88   | 10.40%          | 0          | 0.00%    |
-| Reconciler & History Diffing      | Reconciler (Prepend Item)          | **7.522**    | 148.14   | 3.08%           | 0          | 0.00%    |
-| Reconciler & History Diffing      | Reconciler (Append Item)           | **7.281**    | 168.87   | 7.48%           | 0          | 0.00%    |
-| Reconciler & History Diffing      | Reconciler (Interleaved)           | **7.586**    | 144.11   | 2.49%           | 0          | 0.00%    |
-| Reconciler & History Diffing      | Isolate Reordering (Reverse)       | **7.613**    | 132.69   | 0.48%           | 0          | 0.00%    |
-| Reconciler & History Diffing      | Isolate Reordering (Shuffle)       | **7.639**    | 132.67   | 0.89%           | 0          | 0.00%    |
-| Reconciler & History Diffing      | Orphan GC Pressure                 | **15.238**   | 76.857   | 4.38%           | 0          | 0.00%    |
-| Result Selectors & Reporting      | getErrors (Group Lookup)           | **815.81**   | 3.3847   | 4.51%           | 0          | 0.00%    |
-| Result Selectors & Reporting      | Summary Generation (Large)         | **5.48**     | 197.05   | 2.52%           | 0          | 0.00%    |
-| Async & Concurrency Stress        | Pending Storm (Memory)             | **7.512**    | 138.49   | 1.60%           | 0          | 0.00%    |
-| Async & Concurrency Stress        | Resolve Storm (Throughput)         | **7.072**    | 176.41   | 9.44%           | 0          | 0.00%    |
-| Async & Concurrency Stress        | Reject Storm                       | **7.388**    | 143.43   | 1.71%           | 0          | 0.00%    |
-| Async & Concurrency Stress        | Async Race                         | **300.64**   | 7.0845   | 6.40%           | 0          | 0.00%    |
-| Control Flow & Hooks Internals    | test.memo (Thrashing)              | **303.2**    | 4.6535   | 6.75%           | 0          | 0.00%    |
-| Control Flow & Hooks Internals    | skipWhen (Active)                  | **14.351**   | 84.3836  | 5.40%           | 0          | 0.00%    |
-| Control Flow & Hooks Internals    | only Starvation (Early)            | **12.388**   | 86.682   | 2.15%           | 0          | 0.00%    |
-| Control Flow & Hooks Internals    | only Starvation (Late)             | **12.881**   | 79.4535  | 0.86%           | 0          | 0.00%    |
-| VestBus & Internals               | Bus Scaling                        | **374.37**   | 3.8435   | 2.55%           | 0          | 0.00%    |
-| VestBus & Internals               | State Refill                       | **222.51**   | 7.1534   | 3.66%           | 0          | 0.00%    |
-| Memory & Object Lifecycle         | Test Object Allocator              | **15.405**   | 71.4777  | 2.82%           | 0          | 0.00%    |
-| Memory & Object Lifecycle         | Garbage Collection Friendly        | **15.665**   | 65.9203  | 1.03%           | 0          | 0.00%    |
-| Serialization                     | Serialize (Large)                  | **231.97**   | 5.1811   | 0.95%           | 0          | 0.00%    |
-| Serialization                     | Deserialize (Large)                | **93.314**   | 106.33   | 40.02%          | 0          | 0.00%    |
-| Edge Cases & Integration          | Broad Group                        | **7.674**    | 136.18   | 1.33%           | 0          | 0.00%    |
-| Edge Cases & Integration          | Namespace Collision                | **7.7**      | 135.35   | 1.47%           | 0          | 0.00%    |
-| Edge Cases & Integration          | Large Field Names                  | **373.92**   | 3.7471   | 2.53%           | 0          | 0.00%    |
-| Edge Cases & Integration          | Large Failure Messages             | **676.86**   | 2.9672   | 2.66%           | 0          | 0.00%    |
-| Complex Data Validation           | Enforce Huge String                | **250.85**   | 4.2587   | 31.42%          | 0          | 0.00%    |
-| State Management                  | Serialize Large                    | **485.04**   | 3.1      | 1.79%           | 0          | 0.00%    |
-| Integration & Edge Cases          | Callback Overhead                  | **6.43**     | 188.42   | 7.70%           | 0          | 0.00%    |
-| Reordering & Reconciliation       | each (Reorder - Reverse)           | **216.69**   | 8.8783   | 5.58%           | 0          | 0.00%    |
-| Reordering & Reconciliation       | each (Reorder - Insert Middle)     | **210.97**   | 6.4838   | 3.29%           | 0          | 0.00%    |
-| Reordering & Reconciliation       | each (Reorder - Delete Middle)     | **213.11**   | 9.5263   | 4.82%           | 0          | 0.00%    |
-| Reordering & Reconciliation       | each (Key Thrashing)               | **491.04**   | 4.3072   | 4.61%           | 0          | 0.00%    |
-| State Mutation & Reset            | suite.remove() (Many Fields)       | **251.78**   | 9.4405   | 20.20%          | 0          | 0.00%    |
-| State Mutation & Reset            | suite.reset() (Memory Reclamation) | **16.66**    | 61.025   | 0.78%           | 0          | 0.00%    |
-| Concurrency & Events              | Bus Stress                         | **7.483**    | 148.39   | 2.94%           | 0          | 0.00%    |
-| Feature Coverage Matrix           | enforce matrix (small payload)     | **966.04**   | 4.4577   | 9.11%           | 0          | 0.00%    |
-| Feature Coverage Matrix           | flow control eager mode            | **864.5**    | 4.8392   | 8.57%           | 0          | 0.00%    |
-| Feature Coverage Matrix           | flow control one mode              | **637.65**   | 4.166    | 7.14%           | 0          | 0.00%    |
-| Core Test Functionality           | test (High Volume, Same Name)      | **7.398**    | 138.6    | 1.02%           | 0          | 0.00%    |
-| Core Test Functionality           | test (High Volume, Unique Names)   | **7.278**    | 139.47   | 0.67%           | 0          | 0.00%    |
-| Nested Fields with Hooks          | depth 3 with 40 fields per level   | **22.116**   | 56.7555  | 21.63%          | 0          | 0.00%    |
-| Nested Fields with Hooks          | depth 4 with 60 fields per level   | **12.68**    | 81.4888  | 7.89%           | 0          | 0.00%    |
-| Nested Fields with Hooks          | depth 5 with 80 fields per level   | **11.46**    | 88.6259  | 19.88%          | 0          | 0.00%    |
-| Complex Feature Mix               | full run with feature flags        | **321.38**   | 8.3993   | 4.60%           | 0          | 0.00%    |
-| Complex Feature Mix               | focused/conditional run            | **510.76**   | 5.5632   | 3.75%           | 0          | 0.00%    |
-| Deep Nesting Stress               | depth 10                           | **161.38**   | 13.1983  | 7.86%           | 0          | 0.00%    |
-| Deep Nesting Stress               | depth 50                           | **61.916**   | 23.5253  | 2.09%           | 0          | 0.00%    |
-| Deep Nesting Stress               | depth 100                          | **40.045**   | 26.6879  | 0.86%           | 0          | 0.00%    |
-| Complex Combinations & Edge Cases | High Frequency test Creation       | **378.72**   | 4.2677   | 1.97%           | 0          | 0.00%    |
-| Field Volume Stress               | 10 fields                          | **719.57**   | 7.6619   | 8.02%           | 0          | 0.00%    |
-| Field Volume Stress               | 500 fields                         | **9.118**    | 114.72   | 1.25%           | 0          | 0.00%    |
-| Field Volume Stress               | 1000 fields                        | **3.83**     | 271.34   | 1.22%           | 0          | 0.00%    |
-| Dynamic each and groups           | longer list                        | **481.45**   | 8.4193   | 15.79%          | 0          | 0.00%    |
+| Reconciler & History Diffing      | Reconciler (Stable List)           | **3.191**    | 335.7    | 2.10%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Reconciler (Full Invalidation)     | **3.213**    | 370.33   | 5.32%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Reconciler (Prepend Item)          | **3.294**    | 307.56   | 0.68%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Reconciler (Append Item)           | **3.269**    | 308.94   | 0.54%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Reconciler (Interleaved)           | **3.301**    | 306.41   | 0.66%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Isolate Reordering (Reverse)       | **3.16**     | 326.4    | 1.34%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Isolate Reordering (Shuffle)       | **3.206**    | 321.99   | 1.25%           | 0          | 0.00%    |
+| Reconciler & History Diffing      | Orphan GC Pressure                 | **6.519**    | 159.75   | 1.43%           | 0          | 0.00%    |
+| Result Selectors & Reporting      | hasErrors (Volume)                 | **731.71**   | 1.9147   | 1.14%           | 0          | 0.00%    |
+| Result Selectors & Reporting      | getErrors (Group Lookup)           | **439.69**   | 2.808    | 0.91%           | 0          | 0.00%    |
+| Result Selectors & Reporting      | Summary Generation (Large)         | **2.33**     | 436.22   | 1.17%           | 0          | 0.00%    |
+| Async & Concurrency Stress        | Pending Storm (Memory)             | **3.131**    | 328.08   | 1.05%           | 0          | 0.00%    |
+| Async & Concurrency Stress        | Resolve Storm (Throughput)         | **3.151**    | 329.01   | 1.49%           | 0          | 0.00%    |
+| Async & Concurrency Stress        | Reject Storm                       | **3.101**    | 328.14   | 0.96%           | 0          | 0.00%    |
+| Async & Concurrency Stress        | Async Race                         | **174.47**   | 8.1581   | 3.68%           | 0          | 0.00%    |
+| Control Flow & Hooks Internals    | test.memo (Thrashing)              | **165.03**   | 8.1917   | 2.73%           | 0          | 0.00%    |
+| Control Flow & Hooks Internals    | test.memo (Stagnation)             | **644.75**   | 3.1883   | 2.31%           | 0          | 0.00%    |
+| Control Flow & Hooks Internals    | skipWhen (Active)                  | **6.667**    | 156.6    | 1.74%           | 0          | 0.00%    |
+| Control Flow & Hooks Internals    | only Starvation (Early)            | **5.986**    | 172.65   | 1.31%           | 0          | 0.00%    |
+| Control Flow & Hooks Internals    | only Starvation (Late)             | **5.884**    | 173.88   | 1.28%           | 0          | 0.00%    |
+| VestBus & Internals               | Bus Scaling                        | **202.71**   | 6.6014   | 2.48%           | 0          | 0.00%    |
+| VestBus & Internals               | State Refill                       | **126.46**   | 11.1914  | 3.50%           | 0          | 0.00%    |
+| Memory & Object Lifecycle         | Test Object Allocator              | **6.679**    | 153.52   | 1.59%           | 0          | 0.00%    |
+| Memory & Object Lifecycle         | Garbage Collection Friendly        | **6.695**    | 154.87   | 1.58%           | 0          | 0.00%    |
+| Serialization                     | Serialize (Large)                  | **139.93**   | 9.6544   | 2.74%           | 0          | 0.00%    |
+| Serialization                     | Deserialize (Large)                | **90.231**   | 13.8821  | 2.52%           | 0          | 0.00%    |
+| Edge Cases & Integration          | Broad Group                        | **3.139**    | 330.69   | 1.35%           | 0          | 0.00%    |
+| Edge Cases & Integration          | Namespace Collision                | **3.195**    | 318.35   | 0.70%           | 0          | 0.00%    |
+| Edge Cases & Integration          | Large Field Names                  | **198.19**   | 6.6004   | 2.68%           | 0          | 0.00%    |
+| Edge Cases & Integration          | Large Failure Messages             | **402.32**   | 4.7549   | 3.75%           | 0          | 0.00%    |
+| Complex Data Validation           | Enforce Huge String                | **260.39**   | 8.1807   | 6.73%           | 0          | 0.00%    |
+| State Management                  | Serialize Large                    | **273.62**   | 4.9714   | 2.26%           | 0          | 0.00%    |
+| Integration & Edge Cases          | Callback Overhead                  | **3.095**    | 335.45   | 1.39%           | 0          | 0.00%    |
+| Reordering & Reconciliation       | each (Reorder - Reverse)           | **115.66**   | 13.0722  | 4.74%           | 0          | 0.00%    |
+| Reordering & Reconciliation       | each (Reorder - Insert Middle)     | **105.09**   | 15.4564  | 6.47%           | 0          | 0.00%    |
+| Reordering & Reconciliation       | each (Reorder - Delete Middle)     | **117.97**   | 11.7601  | 4.16%           | 0          | 0.00%    |
+| Reordering & Reconciliation       | each (Key Thrashing)               | **276.91**   | 7.038    | 5.05%           | 0          | 0.00%    |
+| State Mutation & Reset            | suite.remove() (Many Fields)       | **140.93**   | 47.706   | 16.79%          | 0          | 0.00%    |
+| State Mutation & Reset            | suite.reset() (Memory Reclamation) | **6.954**    | 145.29   | 0.66%           | 0          | 0.00%    |
+| Concurrency & Events              | Bus Stress                         | **3.277**    | 311.96   | 0.87%           | 0          | 0.00%    |
+| Feature Coverage Matrix           | enforce matrix (small payload)     | **497.26**   | 5.8061   | 9.24%           | 0          | 0.00%    |
+| Feature Coverage Matrix           | enforce matrix (larger payload)    | **842.31**   | 8.1884   | 12.29%          | 0          | 0.00%    |
+| Feature Coverage Matrix           | flow control eager mode            | **459.31**   | 6.8377   | 9.59%           | 0          | 0.00%    |
+| Feature Coverage Matrix           | flow control one mode              | **353.22**   | 8.2842   | 9.14%           | 0          | 0.00%    |
+| Core Test Functionality           | test (High Volume, Same Name)      | **3.312**    | 324.84   | 2.02%           | 0          | 0.00%    |
+| Core Test Functionality           | test (High Volume, Unique Names)   | **3.246**    | 311.73   | 0.66%           | 0          | 0.00%    |
+| Nested Fields with Hooks          | depth 3 with 40 fields per level   | **11.355**   | 94.6468  | 6.98%           | 0          | 0.00%    |
+| Nested Fields with Hooks          | depth 4 with 60 fields per level   | **5.756**    | 179.56   | 8.87%           | 0          | 0.00%    |
+| Nested Fields with Hooks          | depth 5 with 80 fields per level   | **4.857**    | 206.35   | 2.84%           | 0          | 0.00%    |
+| Complex Feature Mix               | full run with feature flags        | **180.28**   | 12.3202  | 5.31%           | 0          | 0.00%    |
+| Complex Feature Mix               | focused/conditional run            | **307.3**    | 8.5667   | 4.32%           | 0          | 0.00%    |
+| Deep Nesting Stress               | depth 10                           | **94.893**   | 47.8591  | 9.25%           | 0          | 0.00%    |
+| Deep Nesting Stress               | depth 50                           | **34.291**   | 31.8801  | 1.45%           | 0          | 0.00%    |
+| Deep Nesting Stress               | depth 100                          | **19.305**   | 83.3905  | 6.93%           | 0          | 0.00%    |
+| Complex Combinations & Edge Cases | High Frequency test Creation       | **194.17**   | 7.9601   | 2.40%           | 0          | 0.00%    |
+| Conditional isolates              | skip even indices                  | **755**      | 3.1377   | 7.96%           | 0          | 0.00%    |
+| Conditional isolates              | omit multiples of 4                | **457.01**   | 12.2849  | 19.92%          | 0          | 0.00%    |
+| Field Volume Stress               | 10 fields                          | **484.89**   | 9.1876   | 7.57%           | 0          | 0.00%    |
+| Field Volume Stress               | 500 fields                         | **3.936**    | 292.92   | 3.99%           | 0          | 0.00%    |
+| Field Volume Stress               | 1000 fields                        | **1.567**    | 649.1    | 0.95%           | 0          | 0.00%    |
+| Dynamic each and groups           | longer list                        | **237.75**   | 14.4159  | 21.73%          | 0          | 0.00%    |
 
 <details>
 <summary>Raw Output</summary>

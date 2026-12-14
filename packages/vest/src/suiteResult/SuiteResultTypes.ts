@@ -15,6 +15,11 @@ export class SummaryBase {
   public pendingCount = 0;
 }
 
+/** How a run was started. See `SuiteSummary['run']['mode']`. */
+export type RunMode = 'full' | 'focused';
+/** Whether a run's parsed data covers the whole input. */
+export type ParseCoverage = 'complete' | 'partial';
+
 export class SuiteSummary<
   F extends TFieldName,
   G extends TGroupName,
@@ -26,6 +31,18 @@ export class SuiteSummary<
   public groups: Groups<G, F> = {} as Groups<G, F>;
   public tests: Tests<F> = {} as Tests<F>;
   public run!: {
+    /**
+     * How the run was started: `'full'` for `suite.run()`, `'focused'` for a
+     * run started from `only()`, `skip()`, `onlyGroup()`, `skipGroup()` or
+     * `focus()` on the suite.
+     */
+    readonly mode: RunMode;
+    /**
+     * `'complete'` when `data.parsed` is the complete parsed output of this
+     * run's input (always the case without a schema), otherwise `'partial'`.
+     * A schema suite can be valid only after a complete parse.
+     */
+    readonly parseCoverage: ParseCoverage;
     data: {
       raw: D | undefined;
       parsed: Partial<InferSchemaOutput<S>> | undefined;
@@ -42,6 +59,8 @@ export class SuiteSummary<
       configurable: true,
       enumerable: false,
       value: {
+        mode: 'full',
+        parseCoverage: 'complete',
         data: {
           raw: undefined,
           parsed: undefined,

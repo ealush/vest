@@ -45,7 +45,18 @@ A failure of the input as a whole (for example, a non-object passed to an object
 
 ## Schema-only validity
 
-A complete passing schema can now make a suite valid even when its callback declares no user tests. Passing a focused subset is insufficient for a schema-only suite: a suite with no tests is invalid by default, and a focused run cannot establish validity on its own. A focused run whose schema results pass keeps an earlier complete pass, as focus keeps the verdicts of the tests it leaves out. A failing run drops it until the next complete pass.
+A complete passing schema can now make a suite valid even when its callback declares no user tests. A focused run that falls back to a subset of the schema can make it valid too, once every schema field has a kept input and those inputs pass the schema together (see below). A schema-only suite is valid only with its parsed output, so one resumed with `SuiteSerializer.resume()` stays invalid until a run establishes it again.
+
+## Complete parsed output from focused runs
+
+When `only()`, `skip()`, or `focus()` runs on a schema suite with a complete, valid input, Vest parses the full schema so `result.value` contains the complete parsed output (`result.run.parseCoverage === 'complete'`). When the full parse fails (for example, on a partial payload), Vest falls back to validating only the focused subset (`result.run.parseCoverage === 'partial'`). `focus()` also whitelists modifier keys (`only`, `skip`, `onlyGroup`, `skipGroup`), and parsed snapshots preserve non-plain objects such as `Date`, `Map`, `Set`, and `RegExp`.
+
+Focus keeps each unfocused field's verdict and, with it, the input the field had when it last passed. Once every schema field has one and those inputs pass the schema together, a focused fallback's `result.value` is their complete parsed output instead of a partial one; until then, it is the run's own data, as before. Suite validity is unchanged: with tests, the tests decide it.
+
+`result.run` also describes each run:
+
+- `mode`: `'full'` for `suite.run()`, `'focused'` for a run started from `only()`, `skip()`, `onlyGroup()`, `skipGroup()` or `focus()`.
+- `parseCoverage`: `'complete'` when `run.data.parsed` is the complete parsed output of this input (always, without a schema), otherwise `'partial'`.
 
 ## Resetting or removing a schema field
 

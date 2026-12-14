@@ -18,7 +18,10 @@ import { TestWalker } from '../isolate/IsolateTest/TestWalker';
 import { VestTest } from '../isolate/IsolateTest/VestTest';
 
 import { useOnTestStart, useRegisterSubtree } from '../isolate/registerTests';
-import { useSchemaIsolate } from '../../suiteResult/schemaIsolate';
+import {
+  SCHEMA_OUTPUT,
+  useSchemaIsolate,
+} from '../../suiteResult/schemaIsolate';
 import { useRegistryBusEvents } from '../test/TestRegistry';
 
 import { Events } from './BusEvents';
@@ -200,4 +203,5 @@ function useClearSchemaPass(fieldName: TFieldName) {
   );
   data.schemaPassed = false;
   data.schemaWithdrawn = true;
+  (data as Record<PropertyKey, unknown>)[SCHEMA_OUTPUT] = undefined;
 }

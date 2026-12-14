@@ -147,7 +147,7 @@ suite.focus({ onlyGroup: 'account' }); // typed group name
 ```
 
 :::note Focused runs
-When you focus the suite with `suite.only()`, `suite.skip()`, or `suite.focus()`, Vest intelligently subsets your validation schema under the hood using `enforce.pick` and `enforce.omit`. This ensures that schema validation still runs securely for the fields in focus—and provides correct types in the test callback!—while un-focused fields keep their stored results instead of being re-validated, allowing you to validate partial payloads effectively.
+When you focus the suite with `suite.only()`, `suite.skip()`, or `suite.focus()`, Vest first attempts to parse the complete schema so a passing run on complete input exposes the full parsed `result.value` (`result.run.parseCoverage === 'complete'`). When that full parse fails (for example, on a partial payload), Vest falls back to subsetting the schema with `enforce.pick` / `enforce.omit` (`result.run.parseCoverage === 'partial'`) so focused fields still validate while unfocused fields keep their stored results. In that case `result.value` is the run's own data, with the focused fields parsed.
 
 ```javascript
 // Validate only the username field, enforcing the schema for 'username' while 'age' keeps its stored result
@@ -171,8 +171,10 @@ Schema errors on fields outside the focus are kept from the previous run, the sa
 The suite result includes typed properties for accessing validated and parsed data:
 
 - `result.value` — The parsed output when the suite is valid. Typed as the schema's output type. `undefined` when invalid.
-- `result.types.input` — Carries the schema's input type for static analysis. At runtime, holds the parsed output value.
-- `result.types.output` — Carries the schema's output type. At runtime, holds the parsed output value.
+- `result.types.input` — Carries the schema's input type for static analysis. At runtime, holds `result.run.data.raw` (parsed callback input when schema parsing succeeds, or the original raw input when it fails).
+- `result.types.output` — Carries the schema's output type when `result.valid === true`, and `undefined` otherwise.
+- `result.run.mode` — How the run started: `'full'` or `'focused'`.
+- `result.run.parseCoverage` — `'complete'` when `result.run.data.parsed` is the complete parsed output of this run's input, otherwise `'partial'`.
 - `result.run.data.raw` — The current run data passed into the suite callback (parsed when schema validation succeeds; original input when it fails).
 - `result.run.data.parsed` — Parsed data for the current run.
 

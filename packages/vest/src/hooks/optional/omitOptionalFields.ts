@@ -19,6 +19,7 @@ import { VestTest } from '../../core/isolate/IsolateTest/VestTest';
 export function useOmitOptionalFields(): void {
   const root = VestRuntime.useAvailableRoot<TIsolateSuite>();
 
+  if (!root) return;
   const optionalFields = SuiteOptionalFields.getOptionalFields(root);
 
   // If there are no optional fields, we don't need to do anything

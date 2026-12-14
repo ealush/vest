@@ -43,6 +43,14 @@ Schema and user-test failures without a message, or with an empty one, are inclu
 
 A failure of the input as a whole (for example, a non-object passed to an object schema) is still reported in `errors` under the `__root__` test name, but its issue now omits `path` instead of reporting the internal `['__root__']` segment. A user test or schema key that reuses the `__root__` name is reported the same way.
 
+## Schema-only validity
+
+A complete passing schema can now make a suite valid even when its callback declares no user tests. Passing a focused subset is insufficient for a schema-only suite: a suite with no tests is invalid by default, and a focused run cannot establish validity on its own. A focused run whose schema results pass keeps an earlier complete pass, as focus keeps the verdicts of the tests it leaves out. A failing run drops it until the next complete pass.
+
+## Resetting or removing a schema field
+
+Calling `resetField()` or `remove()` on a schema field now withdraws that field's schema pass until it is validated again, including for bracket-indexed paths like `rows[0]` (while leaving unvalidated extra keys on `enforce.loose()` schemas unaffected). Resuming a serialized suite via `SuiteSerializer.resume()` also isolates run metadata per suite so resumed results do not leak another suite's parsed `value` (leaving `value` `undefined` until the resumed suite runs).
+
 # Upgrading from V5 to V6
 
 Vest brings significant improvements to the API, focusing on better developer experience, type safety, and standard compliance.

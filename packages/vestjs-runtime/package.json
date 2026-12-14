@@ -24,39 +24,69 @@
   },
   "exports": {
     "./exports/IsolateSerializer": {
-      "types": "./types/exports/IsolateSerializer.d.cts",
-      "require": "./dist/exports/IsolateSerializer.cjs",
-      "import": "./dist/exports/IsolateSerializer.mjs"
+      "require": {
+        "types": "./types/exports/IsolateSerializer.d.cts",
+        "default": "./dist/exports/IsolateSerializer.cjs"
+      },
+      "import": {
+        "types": "./types/exports/IsolateSerializer.d.mts",
+        "default": "./dist/exports/IsolateSerializer.mjs"
+      }
     },
     "./exports/test-utils": {
-      "types": "./types/exports/test-utils.d.cts",
-      "require": "./dist/exports/test-utils.cjs",
-      "import": "./dist/exports/test-utils.mjs"
+      "require": {
+        "types": "./types/exports/test-utils.d.cts",
+        "default": "./dist/exports/test-utils.cjs"
+      },
+      "import": {
+        "types": "./types/exports/test-utils.d.mts",
+        "default": "./dist/exports/test-utils.mjs"
+      }
     },
     "./vestjs-runtime": {
-      "types": "./types/vestjs-runtime.d.cts",
-      "require": "./dist/vestjs-runtime.cjs",
-      "import": "./dist/vestjs-runtime.mjs"
+      "require": {
+        "types": "./types/vestjs-runtime.d.cts",
+        "default": "./dist/vestjs-runtime.cjs"
+      },
+      "import": {
+        "types": "./types/vestjs-runtime.d.mts",
+        "default": "./dist/vestjs-runtime.mjs"
+      }
     },
     "./*": {
       "types": "./types/vestjs-runtime.d.cts",
       "default": "./*"
     },
     ".": {
-      "types": "./types/vestjs-runtime.d.cts",
-      "require": "./dist/vestjs-runtime.cjs",
-      "import": "./dist/vestjs-runtime.mjs"
+      "require": {
+        "types": "./types/vestjs-runtime.d.cts",
+        "default": "./dist/vestjs-runtime.cjs"
+      },
+      "import": {
+        "types": "./types/vestjs-runtime.d.mts",
+        "default": "./dist/vestjs-runtime.mjs"
+      }
     },
     "./package.json": "./package.json",
     "./IsolateSerializer": {
-      "types": "./types/exports/IsolateSerializer.d.cts",
-      "require": "./dist/exports/IsolateSerializer.cjs",
-      "import": "./dist/exports/IsolateSerializer.mjs"
+      "require": {
+        "types": "./types/exports/IsolateSerializer.d.cts",
+        "default": "./dist/exports/IsolateSerializer.cjs"
+      },
+      "import": {
+        "types": "./types/exports/IsolateSerializer.d.mts",
+        "default": "./dist/exports/IsolateSerializer.mjs"
+      }
     },
     "./test-utils": {
-      "types": "./types/exports/test-utils.d.cts",
-      "require": "./dist/exports/test-utils.cjs",
-      "import": "./dist/exports/test-utils.mjs"
+      "require": {
+        "types": "./types/exports/test-utils.d.cts",
+        "default": "./dist/exports/test-utils.cjs"
+      },
+      "import": {
+        "types": "./types/exports/test-utils.d.mts",
+        "default": "./dist/exports/test-utils.mjs"
+      }
     },
     "./vestjs-runtime.d.ts": "./types/vestjs-runtime.d.ts",
     "./types/*": "./types/*",

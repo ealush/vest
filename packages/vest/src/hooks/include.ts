@@ -6,7 +6,7 @@ import { TIsolateTest } from '../core/isolate/IsolateTest/IsolateTest';
 import { ErrorStrings } from '../errors/ErrorStrings';
 import { TDraftCondition } from '../suite/getTypedMethods';
 import { TFieldName, TGroupName } from '../suiteResult/SuiteResultTypes';
-import { useCreateSuiteResult } from '../suiteResult/suiteResult';
+import { LazyDraft } from '../suiteResult/selectors/LazyDraft';
 
 import { useHasOnliedTests } from './focused/useHasOnliedTests';
 
@@ -31,8 +31,14 @@ const INCLUDE_UNSET = Symbol('include_unset');
  * // Includes the "username" field for testing when there are errors associated with it in the current suite result
  */
 // @vx-allow use-use
-export function include<F extends TFieldName, G extends TGroupName>(
-  fieldName: F | string,
+// F is not inferred from `fieldName`: a draft-result condition reads other
+// fields (`result => result.hasErrors('password')`), so F defaults to every
+// field name. Typed suites get their field names from `suite.include`.
+export function include<
+  F extends TFieldName = TFieldName,
+  G extends TGroupName = TGroupName,
+>(
+  fieldName: string,
 ): {
   when: (condition: F | string | TFieldName | TDraftCondition<F, G>) => void;
 } {
@@ -96,8 +102,8 @@ function useSetIncluded<F extends TFieldName, G extends TGroupName>(
       return useHasOnliedTests(currentNode, makeBrand<TFieldName>(condition));
     }
 
-    return dynamicValue(condition, () =>
-      useCreateSuiteResult(undefined, undefined),
-    );
+    // Like skipWhen() and omitWhen(), a function condition receives the
+    // draft result, computed only if the condition reads it.
+    return dynamicValue(condition, LazyDraft<F, G>());
   };
 }

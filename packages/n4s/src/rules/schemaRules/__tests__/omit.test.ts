@@ -12,7 +12,6 @@ describe('omit', () => {
     const omittedSchema = enforce.omit(schema, ['email']);
 
     // Omit email, validating valid inputs for name and age
-    // @ts-expect-error - partial object, omitted keys missing
     const result = omittedSchema.run({ name: 'John Doe', age: 30 });
     expect(result.pass).toBe(true);
 
@@ -34,7 +33,6 @@ describe('omit', () => {
     // omit name
     const omittedSchema = enforce.omit(schema, 'name');
 
-    // @ts-expect-error - partial object, omitted keys missing
     const result = omittedSchema.run({ id: 1 });
     expect(result.pass).toBe(true);
 
@@ -52,7 +50,7 @@ describe('omit', () => {
 
     // omit nothing
     const omittedSchema = enforce.omit(schema, []);
-    // @ts-expect-error - extra keys not in schema
+    // Extra keys are accepted, as at runtime
     const result = omittedSchema.run({ id: 1, extra: 'data' });
     expect(result.pass).toBe(true);
   });
@@ -92,7 +90,6 @@ describe('omit', () => {
     const omittedSchema = enforce.omit(schema, ['id']);
 
     const result = omittedSchema.run({
-      // @ts-expect-error - intentionally passing string instead of number
       id: 'invalid_type_but_omitted',
     });
     expect(result.pass).toBe(true);
@@ -111,7 +108,7 @@ describe('omit', () => {
     const result = omittedSchema.run({
       name: 'John',
       age: 30,
-      // @ts-expect-error - intentionally passing number instead of string
+      // An omitted key is not validated, so any value type-checks
       email: 123,
     });
 
@@ -122,7 +119,6 @@ describe('omit', () => {
       name: 'John',
       // @ts-expect-error - intentionally passing string instead of number
       age: 'thirty',
-      // @ts-expect-error - intentionally passing number instead of string
       email: 123,
     });
 

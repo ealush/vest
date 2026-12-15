@@ -12,7 +12,6 @@ describe('pick', () => {
     const pickedSchema = enforce.pick(schema, ['name', 'age']);
 
     // Pick name and age, validating valid inputs
-    // @ts-expect-error - partial object, un-picked keys omitted
     const result = pickedSchema.run({ name: 'John Doe', age: 30 });
     expect(result.pass).toBe(true);
 
@@ -33,7 +32,6 @@ describe('pick', () => {
 
     const pickedSchema = enforce.pick(schema, 'id');
 
-    // @ts-expect-error - partial object, un-picked keys omitted
     const result = pickedSchema.run({ id: 1 });
     expect(result.pass).toBe(true);
 
@@ -54,7 +52,6 @@ describe('pick', () => {
     // 'email' is in the schema but missing in the value.
     // If we only pick 'name' and 'age', it should still pass.
     const pickedSchema = enforce.pick(schema, ['name', 'age']);
-    // @ts-expect-error - partial object, un-picked keys omitted
     const result = pickedSchema.run({ name: 'John Doe', age: 30 });
     expect(result.pass).toBe(true);
   });
@@ -66,7 +63,7 @@ describe('pick', () => {
 
     // 'extra' is not in the schema, but pick validates via loose under the hood
     const pickedSchema = enforce.pick(schema, ['id']);
-    // @ts-expect-error - extra keys not in schema
+    // Extra keys are accepted, as at runtime
     const result = pickedSchema.run({ id: 1, extra: 'data' });
     expect(result.pass).toBe(true);
   });
@@ -106,7 +103,7 @@ describe('pick', () => {
     const pickedSchema = enforce.pick(schema, []);
 
     const result = pickedSchema.run({
-      // @ts-expect-error - intentionally passing string instead of number
+      // pick(schema, []) keeps no key, so id is not validated
       id: 'invalid_type_but_not_checked',
     });
     expect(result.pass).toBe(true);
@@ -125,7 +122,7 @@ describe('pick', () => {
     const result = pickedSchema.run({
       name: 'John',
       age: 30,
-      // @ts-expect-error - intentionally passing number instead of string
+      // An unpicked key is not validated, so any value type-checks
       email: 123,
     });
 
@@ -136,7 +133,6 @@ describe('pick', () => {
       name: 'John',
       // @ts-expect-error - intentionally passing string instead of number
       age: 'thirty',
-      // @ts-expect-error - intentionally passing number instead of string
       email: 123,
     });
 

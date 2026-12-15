@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as vest from 'vest';
 import { memo } from 'vest/memo';
+import * as relationships from 'vest/relationships';
 
 function readTemplateLiteral(url, constantName) {
   const source = fs.readFileSync(url, 'utf8');
@@ -27,6 +28,10 @@ const anyTestRecipeSource = new URL(
   import.meta.url,
 );
 const asyncTestsSource = new URL('./Sandpack/AsyncTests.js', import.meta.url);
+const schemaRelationshipsSource = new URL(
+  './Sandpack/SchemaRelationships.js',
+  import.meta.url,
+);
 const rawExampleSource = new URL('./RawExample.js', import.meta.url);
 const homepageSource = new URL('../pages/index.js', import.meta.url);
 const anyTestRecipeSuiteCode = readTemplateLiteral(
@@ -58,6 +63,14 @@ function executeDefaultExport(source, modules, scope = {}) {
       (_match, names, moduleName) =>
         `const { ${names} } = modules['${moduleName}'];`,
     )
+    .replace(/^import '([^']+)';$/gm, (_match, moduleName) => {
+      if (!(moduleName in modules)) {
+        throw new Error(`Unmapped side-effect import: ${moduleName}`);
+      }
+      return '';
+    })
+    .replace(/^import suite from '\.\/suite';$/gm, '')
+    .replace(/^export const /gm, 'const ')
     .replace(/export default ([A-Za-z_$][\w$]*);/, 'return $1;');
 
   return new Function('modules', ...scopeNames, executable)(
@@ -242,5 +255,162 @@ describe('interactive code playgrounds', () => {
 
     const invalid = await suite.run({ username: 'taken-user' });
     expect(invalid.getErrors('username')).toContain('Username already taken');
+  });
+
+  it('executes the exact schema relationships Sandpack suite', async () => {
+    const suiteCode = readTemplateLiteral(
+      schemaRelationshipsSource,
+      'SuiteCode',
+    );
+    const suite = executeDefaultExport(suiteCode, {
+      vest,
+      'vest/relationships': relationships,
+    });
+    const fields = ['password', 'confirm', 'country', 'region'];
+    const touched = new Set();
+    const change = (name, form) => {
+      touched.add(name);
+      const untouched = fields.filter(field => !touched.has(field));
+      return suite.changed(name).focus({ skip: untouched }).run(form);
+    };
+    const form = { password: '', confirm: '', country: '', region: '' };
+
+    const typedPassword = change('password', { ...form, password: 'abcdefgh' });
+    expect(typedPassword.run.focus).toEqual({
+      only: ['password'],
+      skip: ['confirm', 'country', 'region'],
+    });
+    expect(typedPassword.run.mode).toBe('changed');
+    expect(typedPassword.run.parseCoverage).toBe('partial');
+    expect(typedPassword.hasErrors('confirm')).toBe(false);
+
+    change('confirm', { ...form, password: 'abcdefgh', confirm: 'abcdefgh' });
+    const changedPassword = change('password', {
+      ...form,
+      password: 'abcdefgX',
+      confirm: 'abcdefgh',
+    });
+    expect(changedPassword.run.focus.only).toEqual(['password', 'confirm']);
+    expect(changedPassword.getError('confirm')).toBe('Passwords do not match');
+
+    const shortPassword = change('password', {
+      ...form,
+      password: 'abc',
+      confirm: 'abcdefgh',
+    });
+    expect(shortPassword.getError('password')).toBe(
+      'Password must be at least 8 characters',
+    );
+    expect(shortPassword.run.blocked).toEqual(['confirm']);
+
+    const filled = {
+      password: 'abcdefgh',
+      confirm: 'abcdefgh',
+      country: 'US',
+      region: 'CA',
+    };
+    change('country', filled);
+    change('region', filled);
+    const switchedCountry = change('country', { ...filled, country: 'CA' });
+    expect(switchedCountry.run.focus.only).toEqual(['country', 'region']);
+    expect(switchedCountry.getError('region')).toBe(
+      'Choose a region in the selected country',
+    );
+    expect(switchedCountry.valid).toBe(false);
+    expect(suite.get().valid).toBe(false);
+
+    const submitted = await suite.runStatic({ ...filled });
+    expect(submitted.valid).toBe(true);
+    expect(submitted.run.mode).toBe('full');
+    expect(submitted.run.parseCoverage).toBe('complete');
+    expect(submitted.run.blocked).toEqual([]);
+    expect(
+      relationships.describeSchema(
+        executeDefaultExport(
+          suiteCode.replace('export default suite;', 'return schema;'),
+          { vest, 'vest/relationships': relationships },
+        ),
+      ),
+    ).toMatchObject({
+      version: 1,
+      relationships: [
+        { source: ['password'], target: ['confirm'] },
+        { source: ['country'], target: ['region'] },
+      ],
+    });
+  });
+
+  it('keeps submit errors after the next keystroke', async () => {
+    const modules = { vest, 'vest/relationships': relationships };
+    const suite = executeDefaultExport(
+      readTemplateLiteral(schemaRelationshipsSource, 'SuiteCode'),
+      modules,
+    );
+    const formCode = readTemplateLiteral(
+      schemaRelationshipsSource,
+      'FormCode',
+    ).replace(/^export function /gm, 'function ');
+    const { onChange, onSubmit } = executeDefaultExport(
+      `${formCode}\nreturn { onChange, onSubmit };`,
+      {},
+      { suite },
+    );
+    const form = { password: 'abc', confirm: 'abd', country: '', region: '' };
+    const touched = {
+      password: true,
+      confirm: true,
+      country: true,
+      region: true,
+    };
+
+    const { shown, saved } = onSubmit(form);
+    expect(await saved).toBe(false);
+    expect(shown.getError('country')).toBe('Choose a country');
+
+    const typed = onChange(
+      'password',
+      { ...form, password: 'abcdefgh' },
+      touched,
+    );
+    expect(typed.getError('country')).toBe('Choose a country');
+    expect(typed.getError('confirm')).toBe('Passwords do not match');
+  });
+
+  it('does not report "Saved!" for a form edited after submit', async () => {
+    const suite = executeDefaultExport(
+      readTemplateLiteral(schemaRelationshipsSource, 'SuiteCode'),
+      { vest, 'vest/relationships': relationships },
+    );
+    const formCode = readTemplateLiteral(
+      schemaRelationshipsSource,
+      'FormCode',
+    ).replace(/^export function /gm, 'function ');
+    const { onChange, onSubmit } = executeDefaultExport(
+      `${formCode}\nreturn { onChange, onSubmit };`,
+      {},
+      { suite },
+    );
+    const form = {
+      password: 'abcdefgh',
+      confirm: 'abcdefgh',
+      country: 'US',
+      region: 'CA',
+    };
+
+    expect(await onSubmit(form).saved).toBe(true);
+
+    const { saved } = onSubmit(form);
+    onChange('region', { ...form, region: 'NY' }, {});
+    expect(await saved).toBe(false);
+  });
+
+  it('shows the exact App wiring for the schema relationships Sandpack', () => {
+    const appCode = readTemplateLiteral(schemaRelationshipsSource, 'AppCode');
+    expect(appCode).toContain(
+      'setResult(onChange(name, nextForm, nextTouched));',
+    );
+    expect(appCode).toContain('const { shown, saved } = onSubmit(form);');
+    expect(appCode).toContain('setSaved(await saved);');
+    expect(appCode).toContain('setResult(shown);');
   });
 });

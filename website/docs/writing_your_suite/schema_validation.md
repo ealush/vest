@@ -103,7 +103,7 @@ The first rule in a chain determines the input type, and the last parser in the 
 
 With `create(callback, schema)`, TypeScript narrows:
 
-- callback data (`data`) to the schema input shape.
+- callback data (`data`) to the schema output shape. Guard against raw inputs when parsing fails or validation is partial.
 - `suite.run(...)` / `suite.runStatic(...)` first argument to the schema input shape.
 - the Standard Schema `~standard.validate(...)` input and output types.
 - field-oriented happy-path APIs (`test`, `optional`, `include`) to schema keys.
@@ -147,7 +147,7 @@ suite.focus({ onlyGroup: 'account' }); // typed group name
 ```
 
 :::note Focused runs
-When you focus the suite with `suite.only()`, `suite.skip()`, or `suite.focus()`, Vest first attempts to parse the complete schema so a passing run on complete input exposes the full parsed `result.value` (`result.run.parseCoverage === 'complete'`). When that full parse fails (for example, on a partial payload), Vest falls back to subsetting the schema with `enforce.pick` / `enforce.omit` (`result.run.parseCoverage === 'partial'`) so focused fields still validate while unfocused fields keep their stored results. In that case `result.value` is the run's own data, with the focused fields parsed.
+When you focus the suite with `suite.only()`, `suite.skip()`, or `suite.focus()`, Vest first attempts to parse the complete schema so a passing run on complete input exposes the full parsed `result.value` (`result.run.parseCoverage === 'complete'`). When that full parse fails (for example, on a partial payload), Vest falls back to subsetting the schema with `enforce.pick` / `enforce.omit` (`result.run.parseCoverage === 'partial'`) so focused fields still validate while unfocused fields keep their stored results. In that case `result.value` is the run's own data, with the focused fields parsed. ([Relationship suites](../guides/schema-relationships.md#validity-and-output) also keep each field's last passing input.)
 
 ```javascript
 // Validate only the username field, enforcing the schema for 'username' while 'age' keeps its stored result
@@ -173,9 +173,9 @@ The suite result includes typed properties for accessing validated and parsed da
 - `result.value` — The parsed output when the suite is valid. Typed as the schema's output type. `undefined` when invalid.
 - `result.types.input` — Carries the schema's input type for static analysis. At runtime, holds `result.run.data.raw` (parsed callback input when schema parsing succeeds, or the original raw input when it fails).
 - `result.types.output` — Carries the schema's output type when `result.valid === true`, and `undefined` otherwise.
-- `result.run.mode` — How the run started: `'full'` or `'focused'`.
+- `result.run.mode` — How the run started: `'full'`, `'focused'`, or `'changed'` (a [changed run](../guides/schema-relationships.md)).
 - `result.run.parseCoverage` — `'complete'` when `result.run.data.parsed` is the complete parsed output of this run's input, otherwise `'partial'`.
-- `result.run.data.raw` — The current run data passed into the suite callback (parsed when schema validation succeeds; original input when it fails).
+- `result.run.data.raw` — The current run data passed into the suite callback (parsed when schema validation succeeds; original input when it fails). In a changed run that does not parse the whole input, it is the input with each checked path replaced by its parsed value.
 - `result.run.data.parsed` — Parsed data for the current run.
 
 ```typescript

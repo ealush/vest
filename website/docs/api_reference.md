@@ -8,6 +8,11 @@ keywords:
     API,
     Reference,
     create,
+    changed,
+    dependsOn,
+    dependencies,
+    describeSchema,
+    resolveAffected,
     suite.get,
     suite.remove,
     suite.reset,
@@ -95,13 +100,13 @@ Resets the suite state (clears all results).
 
 #### `suite.remove(fieldName)`
 
-Removes a specific field from the suite result state.
+Removes a specific field from the suite result state. On a top-level schema field this also withdraws the field's schema verdict: `get().valid` is `false` until the next run validates it, as after `resetField()`.
 
 - [Read more about `suite.remove`](./writing_your_suite/vests_suite.md#removing-a-field)
 
 #### `suite.resetField(fieldName)`
 
-Resets the state of a specific field (clears errors/warnings but keeps it in the result).
+Resets the state of a specific field (clears errors/warnings but keeps it in the result). On a top-level schema field this also withdraws the field's schema verdict: `get().valid` is `false` until the next run validates it.
 
 - [Read more about `suite.resetField`](./writing_your_suite/vests_suite.md#resetting-a-single-field)
 
@@ -110,6 +115,7 @@ Resets the state of a specific field (clears errors/warnings but keeps it in the
 Prepares a focused run with combined modifiers. Use this when you need to combine `only`, `skip`, `skipGroup`, or `onlyGroup` in a single call.
 
 - `config`: `{ only?: string | string[], skip?: string | string[], skipGroup?: string | string[], onlyGroup?: string | string[] }`
+- With an Enforce schema, the suite callback and a successful `value` get the complete parsed output when the whole input passes the schema; otherwise the output is best effort, with the focused fields parsed. Suites from `vest` keep no inputs for fields outside the focus. See [focused runs and best-effort output](./guides/typed-schemas.md#focused-runs-and-best-effort-output). The same applies to `only()`.
 - [Read more about Focused Updates](./writing_your_suite/focused_updates.md)
 
 #### `suite.only(fieldName)`
@@ -117,8 +123,22 @@ Prepares a focused run with combined modifiers. Use this when you need to combin
 Shorthand for `suite.focus({ only: fieldName })`. Restricts the next run to the specified field(s).
 
 - `fieldName`: `string | string[]`
-- Returns a chainable suite with `run`, `afterEach`, `afterField`, `focus`, and `only`.
+- Returns a chainable suite with `run`, `afterEach`, `afterField`, `focus` and `only`, plus `changed` on a suite created with `create` from `vest/relationships`.
 - [Read more about Focused Updates](./writing_your_suite/focused_updates.md#running-only-specific-fields)
+
+#### `suite.changed(fields)`
+
+Available on suites created with [`create` from `vest/relationships`](#vestrelationships-exports). A dependency describes which input values a field's validation result depends on. `changed()` prepares a run that validates the named paths, their direct dependents and the values those depend on, and keeps every other result. Call `.run(data)` on the returned suite.
+
+- `fields`: `string | readonly string[]`, as dotted paths (`rows.5.state`; `rows[5].state` also works). `changed([])` runs no user test and keeps every result; `changed(undefined)` runs as if `changed()` weren't called.
+- Selection: the named paths and their direct dependents, minus `focus({ skip })` paths and their descendants. Their user tests run, and `result.run.focus.only` lists them. Names outside the schema still run their tests. `only()` names join the selection; `skip()` inside the callback wins over it.
+- Each selected path is validated on its own sub-rule. A parent `.message()` decorates its failures but never widens the run. Results outside the validated subtrees are kept. Failures on containers and from whole-object rules are cleared once the whole input passes the schema.
+- The values the selected paths depend on are validated too, without running their tests. A failing value is reported, and the selected dependents are blocked: their tests don't run, their earlier verdicts are dropped, and they are listed in `result.run.blocked`. Their own schema failures are still reported. Blocking applies to `run()` and `changed()`, not to `only()` or `focus()`.
+- Callback data: the complete parsed output when the whole input passes the schema; otherwise the input with each validated path replaced by its parsed value. It is typed as a deep partial of the schema's input or output.
+- Strict `shape()` and `partial()` report a changed unknown key at any depth. A removed collection member, such as `changed('rows.2')` after removing the last row, clears that member's results and selects its dependents outside it.
+- When no schema failure remains, Vest parses the whole input; `result.run.parseCoverage` is then `'complete'`. `result.valid` is true only when every top-level schema field has passed, in this run or the run that last validated it, and those inputs pass the schema together.
+- Requires an Enforce schema or no schema. With another schema library `changed()` is a type error and throws.
+- [Read the relationships guide](./guides/schema-relationships.md).
 
 #### `suite.afterEach(callback)`
 
@@ -172,6 +192,49 @@ Retrieves the current validation context during a suite run. Useful within custo
 Extends Vest's enforce with custom validation rules.
 
 - **Tip**: To add TypeScript support for your custom rules, see [TypeScript Support](./typescript_support.md#custom-enforce-rules).
+
+#### `schema.dependencies(builder)`
+
+Declares relationships on `shape()`, `loose()`, `partial()`, `pick()` or `omit()`, and returns a new schema without changing the original. A dependency describes which input values a field's validation result depends on. Inside the synchronous builder, `$.target.dependsOn($.source)` declares one dependency; pass an array for several sources. `$` is typed against the schema, so paths autocomplete and Rename Symbol updates them. Use `$item` for array and record members. Paths are relative to the schema the builder is on, so a reusable nested schema keeps its relationships wherever it is mounted. Repeated calls add up. Declaring relationships needs no import; only suites created with `create` from `vest/relationships` follow them.
+
+TypeScript checks literal paths against the schema's keys. References are also checked at runtime by `create()` from `vest/relationships`, `describeSchema()` and `resolveAffected()`. See [Schema Relationships](./guides/schema-relationships.md).
+
+#### `describeSchema(schema)` and `resolveAffected(schema, changed, data)`
+
+From `vest/relationships` or `n4s/relationships`. `describeSchema(schema)` returns the declared graph as versioned JSON (`{ version: 1, relationships }`) with `source`, `target`, and `effect: 'invalidate'` entries. A path segment is a string (a shape key or tuple position) or `{ type: 'item', binding }` for every member of an `isArrayOf` or `record` collection; a source and target sharing a path up to an item segment refer to the same member. `resolveAffected(schema, changed, data)` computes the concrete paths a change selects for the current data; `changed` is a field name or an array of names, as in `suite.changed()`. Array indexes are numbers, while shape keys and tuple positions are strings. Neither runs validation rules or parsers.
+
+- [Read the relationships guide](./guides/schema-relationships.md#inspect-the-graph).
+
+#### `EnforceSchemaError`
+
+From `vest/relationships` or `n4s/relationships`. Thrown when a relationship declaration is invalid: by `create()` from `vest/relationships`, by `describeSchema()` and by `resolveAffected()`. Match on the stable `error.code` rather than the message:
+
+| `code`                    | Meaning                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------ |
+| `'UNKNOWN_REFERENCE'`     | A declaration names a field that the schema doesn't have.                            |
+| `'ROOT_DECLARATION'`      | `dependsOn()` was called on `$`, the root schema, instead of a field.                |
+| `'RECURSIVE_DECLARATION'` | A declaration is inside a recursive `lazy()` schema.                                 |
+| `'LAZY_DEPTH'`            | Graph discovery exceeded 32 nested `lazy()` expansions.                              |
+| `'LAZY_FACTORY'`          | A `lazy()` factory threw or returned no schema. The original error is `error.cause`. |
+| `'ASYNC_BUILDER'`         | A `dependencies()` builder is `async` or returned a promise.                         |
+| `'BUILDER_FAILED'`        | A `dependencies()` builder threw. The original error is `error.cause`.               |
+| `'INVALID_ARGUMENTS'`     | Wrong arguments, or `dependencies()` on a rule that doesn't support it.              |
+| `'INVALID_REFERENCE'`     | A value that is not a `$` field reference, or an unsafe key such as `__proto__`.     |
+| `'AMBIGUOUS_COLLECTION'`  | A field named `$item` clashes with the collection-member reference.                  |
+
+The `EnforceSchemaErrorCode` type lists the codes.
+
+#### `vest/relationships` exports
+
+The opt-in entry for schema relationships. Suites created with `create` from `vest` don't follow relationships and don't bundle this code. The entry exports:
+
+- `create(callback, schema?)`: the same arguments as `create` from `vest`. The returned suite (type `RelationshipSuite`) has `changed()`, blocks fields whose dependencies fail in `run()` and `changed()`, and types the callback's `data` as a deep partial of input or output. It checks the schema's declarations when created.
+- The `RelationshipCallbackData<typeof schema>` type: the callback's `data`, a deep partial of the schema's input or output. See [typed relationships](./typescript_support.md#typed-relationships).
+- `describeSchema(schema)` and `resolveAffected(schema, changed, data)`, with the `Description` and `ConcretePath` types.
+- `EnforceSchemaError` and its `EnforceSchemaErrorCode` type.
+- The graph and reference types from `n4s/relationships` (`Relationship`, `RelationshipEffect`, `SchemaPath`, `DependencyScope`, `DependencyRefNode`, `DependencyRefTarget`, `SchemaDependenciesBuilder`), so applications that depend on `vest` alone don't need to import `n4s`.
+
+Import `enforce`, `test` and the other suite APIs from `vest` as usual.
 
 #### `memo(callback, deps, options?)`
 
@@ -290,4 +353,4 @@ After running your suite, the results object is returned. It has the following f
 - `isValidByGroup(groupName)`: Returns true if a certain group or a field in a group is valid or not.
 - `value`: The parsed schema output when the suite is valid. Typed as the schema's output type. `undefined` when invalid or when no schema is used.
 - `types`: When a schema is present, an object with `input` and `output` properties typed from the schema. `undefined` when no schema is used.
-- `run`: Metadata about the latest run, including `run.data.raw` (current run data), `run.data.parsed` (parsed data for the current run), and `run.time` (timestamp).
+- `run`: Metadata about the latest run: `run.mode` (`'full' | 'focused' | 'changed'`), `run.parseCoverage` (`'complete'` when `run.data.parsed` is the complete parsed output of this input, otherwise `'partial'`), `run.changed` (the names passed to `changed()`), `run.blocked` (fields whose tests didn't run because a value they depend on failed its schema), `run.data.raw` (current run data), `run.data.parsed` (parsed data for the current run), `run.focus` (active focus modifiers, if any), and `run.time` (timestamp).

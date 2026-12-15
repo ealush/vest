@@ -77,7 +77,20 @@ function buildDocEntry(file) {
   };
 }
 
+// Fenced code blocks and inline code spans are not markdown links, even when
+// they contain `[x](y)` (for example `$[FIELD]('root')`).
+const CODE_SEGMENT = /(```[\s\S]*?```|`[^`\n]*`)/;
+
 function makeLinksAbsolute(content, file) {
+  return content
+    .split(CODE_SEGMENT)
+    .map((segment, index) =>
+      index % 2 ? segment : makeProseLinksAbsolute(segment, file),
+    )
+    .join('');
+}
+
+function makeProseLinksAbsolute(content, file) {
   return content.replace(
     /(\]\()(<[^>\n]+>|[^)\s]+)(\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\)/g,
     (match, prefix, destination, title = '') =>
@@ -212,6 +225,8 @@ Vest composes with schema validators and form managers; these categories are not
 - [Async validation without race conditions](https://vestjs.dev/docs/guides/async-validation-race-conditions)
 - [Validate one field or step](https://vestjs.dev/docs/guides/focused-validation)
 - [Dependent and cross-field validation](https://vestjs.dev/docs/guides/dependent-fields)
+- [Declare field relationships on the schema and validate what a change affects](https://vestjs.dev/docs/guides/schema-relationships)
+- [Schema relationship recipes](https://vestjs.dev/docs/recipes/schema_relationships_recipes)
 - [Multi-step workflow validation](https://vestjs.dev/docs/guides/multi-step-workflows)
 - [Conditional form sections](https://vestjs.dev/docs/guides/conditional-sections)
 - [Errors, warnings, pending, and untested state](https://vestjs.dev/docs/guides/validation-status)
@@ -227,11 +242,13 @@ Vest composes with schema validators and form managers; these categories are not
 - **Focused Updates**: Validate a field, step, or group with \`suite.only()\` or \`suite.focus()\` while retaining everything else.
 - **Race-safe Async**: Pending work is tracked, obsolete runs are canceled, and stale async results are ignored.
 - **Form Workflows**: Model dependent fields, conditional sections, optional values, warnings, groups, and dynamic lists.
+- **Schema Relationships**: A dependency describes which input values a field's validation result depends on. Declare them on the Enforce schema (\`.dependencies($ => { $.confirm.dependsOn($.password); })\`), create the suite with \`create\` from \`vest/relationships\`, and run \`suite.changed(field)\` to validate the field, its direct dependents and the values they depend on. In \`run()\` and \`changed()\`, a field whose dependency fails its schema is blocked (\`result.run.blocked\`).
 
 ## Advanced Features
 - **Server and SSR**: Use \`runStatic()\`, then serialize and resume full validation state in the browser.
 - **Schemas and Parsing**: Enforce schemas provide structural validation, coercion, and inferred input/output types.
 - **Interoperability**: Suites and Enforce rules implement Standard Schema.
+- **Inspectable Graph**: \`describeSchema()\` returns field relationships as versioned JSON, and \`resolveAffected()\` lists what a change selects, for tools and agents.
 - **Familiar Rules**: Test-like syntax keeps business validation readable, reusable, and independently testable.
 
 `;

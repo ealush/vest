@@ -59,15 +59,17 @@ The `AbortSignal` stops obsolete network work when the transport supports cancel
 
 ## Submission
 
-Focused runs are for interaction. Submission should run and await the complete suite:
+Focused runs are for interaction. Submission should validate the complete input with `runStatic()` and await it:
 
 ```ts
-const result = await accountSuite.run(formData);
+const result = await accountSuite.runStatic(formData);
 
 if (result.isValid()) {
   await submit(formData);
 }
 ```
+
+`runStatic()` runs on its own state. If the user edits the form while the submission is pending, the edit's `run()` neither changes nor supersedes it, so the result describes the data being submitted. Pass a stable snapshot of that data. For the same reason its errors are not kept in the suite: if the form shows the suite's errors, call `suite.run(data)` on submit too.
 
 Debouncing can reduce request volume, but it does not replace race handling. Networks can still reorder debounced requests.
 

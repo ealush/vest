@@ -217,6 +217,38 @@ describe('include', () => {
         });
 
         describe('Callback evaluation', () => {
+          it('passes the draft suite result to the callback', () => {
+            const suite = vest.create(() => {
+              vest.only('field_1');
+              vest
+                .include('field_2')
+                .when(result => result.hasErrors('field_1'));
+
+              vest.test('field_1', () => false);
+              vest.test('field_2', () => false);
+            });
+
+            const res = suite.run();
+            expect(res.hasErrors('field_1')).toBe(true);
+            expect(res.isTested('field_2')).toBe(true);
+            expect(res.hasErrors('field_2')).toBe(true);
+          });
+
+          it('excludes the field when the draft result says so', () => {
+            const suite = vest.create(() => {
+              vest.only('field_1');
+              vest
+                .include('field_2')
+                .when(result => result.hasErrors('field_1'));
+
+              vest.test('field_1', () => true);
+              vest.test('field_2', () => false);
+            });
+
+            const res = suite.run();
+            expect(res.isTested('field_2')).toBe(false);
+          });
+
           it('should run the callback for each matching test', () => {
             const cb = vi.fn(() => true);
             const suite = vest.create(() => {

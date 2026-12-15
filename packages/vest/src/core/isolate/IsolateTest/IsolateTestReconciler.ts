@@ -4,6 +4,7 @@ import type { TIsolate } from 'vestjs-runtime';
 
 import { ErrorStrings } from '../../../errors/ErrorStrings';
 import { useIsExcluded } from '../../../hooks/focused/useIsExcluded';
+import { useIsBlocked } from '../../context/SuiteContext';
 import { useVerifyTestRun } from '../../test/testLevelFlowControl/verifyTestRun';
 
 import type { TIsolateTest } from './IsolateTest';
@@ -60,17 +61,30 @@ function usePickNode(
   // An omitted test has no result, so reusing it would cause the optional
   // system to incorrectly treat the field as optional (since no test ran).
   // Re-evaluation is conservative but correct.
-  if (VestTest.isOmitted(prevNode).unwrap()) {
+  if (useShouldReplace(newNode, prevNode)) {
     return newNodeResult;
   }
 
   return makeResult.Ok(prevNode);
 }
 
+// A blocked field's verdict was reached on a dependency value that now
+// fails, so its earlier result is dropped instead of kept.
+function useShouldReplace(newNode: TIsolateTest, prevNode: TIsolateTest) {
+  return (
+    VestTest.isOmitted(prevNode).unwrap() ||
+    useIsBlocked(VestTest.getData(newNode).fieldName)
+  );
+}
+
 function useHandleTestWithKey(newNode: TIsolateTest): Result<TIsolateTest> {
   return VestTest.cast(
     Reconciler.handleIsolateNodeWithKey(newNode, (prevNode: TIsolateTest) => {
       // This is the revoke callback. it determines whether we should revoke the previous node and use the new one.
+      if (useShouldReplace(newNode, prevNode)) {
+        return true;
+      }
+
       if (VestTest.isNonActionable(prevNode).unwrap()) {
         return true;
       }

@@ -88,6 +88,14 @@ describe('rule metadata', () => {
     ]);
   });
 
+  it('keeps growing the chain of a rule frozen before it had metadata', () => {
+    const rule = Object.freeze(enforce.isString());
+    expect(() => rule.longerThan(2)).not.toThrow();
+    expect(rule.test('abc')).toBe(true);
+    expect(rule.test('a')).toBe(false);
+    expect(Object.getOwnPropertySymbols(rule)).not.toContain(META);
+  });
+
   it('does not attach metadata to objects it only reads', () => {
     const plain = { run: () => ({ pass: true }) };
     const schema = enforce.shape({ a: plain as never });

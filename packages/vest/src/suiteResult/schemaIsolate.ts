@@ -23,3 +23,10 @@ export function schemaOutputOfData(
     SCHEMA_OUTPUT
   ];
 }
+
+/**
+ * The inputs a `vest/relationships` suite keeps between runs, by top-level
+ * field, on the schema isolate's data. Declared here so withdrawing a field
+ * can drop its input without loading the code that keeps them.
+ */
+export const KEPT_VALUES = Symbol();

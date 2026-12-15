@@ -19,6 +19,7 @@ import { VestTest } from '../isolate/IsolateTest/VestTest';
 
 import { useOnTestStart, useRegisterSubtree } from '../isolate/registerTests';
 import {
+  KEPT_VALUES,
   SCHEMA_OUTPUT,
   useSchemaIsolate,
 } from '../../suiteResult/schemaIsolate';
@@ -204,4 +205,12 @@ function useClearSchemaPass(fieldName: TFieldName) {
   data.schemaPassed = false;
   data.schemaWithdrawn = true;
   (data as Record<PropertyKey, unknown>)[SCHEMA_OUTPUT] = undefined;
+  dropKeptValue(data as Record<PropertyKey, unknown>, topLevel);
+}
+
+function dropKeptValue(data: Record<PropertyKey, unknown>, field: string) {
+  if (!data[KEPT_VALUES]) return;
+  const kept = { ...(data[KEPT_VALUES] as Record<string, unknown>) };
+  delete kept[field];
+  data[KEPT_VALUES] = kept;
 }

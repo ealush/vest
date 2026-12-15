@@ -1,4 +1,3 @@
-/* eslint-disable max-lines */
 import { compose } from 'n4s';
 
 import { SuiteSerializer } from '../../exports/SuiteSerializer';

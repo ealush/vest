@@ -284,13 +284,17 @@ export type RuleMeta = {
   children?: unknown;
   /** The `.dependencies($ => ...)` builders declared on the rule. */
   declarations: readonly unknown[];
+  /** The rule's `.message()`, so a field can be checked on its own. */
+  message?: unknown;
 };
 
 // Stored on the rule itself, under a registry symbol, so every copy of n4s
 // in a process (ESM and CJS builds, duplicated installs) reads the same
 // metadata. Non-enumerable, so Object.assign() and spreading never copy it.
 const META = Symbol.for('n4s.ruleMeta');
-// Fallback for rules frozen before n4s could attach their metadata.
+// Fallback for rules frozen before n4s could write their latest metadata.
+// It takes precedence over the rule's own copy, which a rule frozen after
+// its first write still carries but can no longer update.
 const frozenRules = new WeakMap<object, RuleMeta>();
 // What a rule n4s never registered reads as. Never written to.
 const EMPTY_META: RuleMeta = Object.freeze({
@@ -303,8 +307,10 @@ export function meta(rule: object): RuleMeta {
 }
 
 function storedMeta(rule: object): RuleMeta | undefined {
+  const frozen = frozenRules.get(rule);
+  if (frozen) return frozen;
   const descriptor = Object.getOwnPropertyDescriptor(rule, META);
-  return descriptor ? (descriptor.value as RuleMeta) : frozenRules.get(rule);
+  return descriptor ? (descriptor.value as RuleMeta) : undefined;
 }
 
 function writeMeta(rule: object, value: RuleMeta): void {
@@ -318,6 +324,11 @@ function writeMeta(rule: object, value: RuleMeta): void {
     value,
     writable: false,
   });
+}
+
+/** Records a rule's `.message()`. Messages decorate; they change no scope. */
+export function setRuleMessage(rule: object, message: unknown): void {
+  writeMeta(rule, { ...meta(rule), message });
 }
 
 export function registerRule(

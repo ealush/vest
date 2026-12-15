@@ -26,7 +26,10 @@
     "ai:eval": "node scripts/score-ai-eval.js",
     "size:check": "node scripts/check-bundle-size.mjs",
     "size:update": "node scripts/check-bundle-size.mjs --update",
-    "postinstall": "husky install"
+    "postinstall": "husky install",
+    "relationships:bench": "node scripts/check-relationships-performance.mjs",
+    "relationships:type-perf": "node scripts/check-relationships-type-perf.mjs",
+    "test:packed": "node scripts/check-packed-consumers.mjs"
   },
   "homepage": "https://vestjs.dev",
   "prettier": {

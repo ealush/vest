@@ -129,6 +129,13 @@ This project uses a custom task runner called `vx` for package operations. **Do 
 
 11. **Reorderable Isolates**: For dynamic test lists (e.g., `each()`), use `IsolateReorderable` which allows children to be matched by key rather than position during reconciliation.
 
+12. **Opt-in entries (schema relationships)**: Feature code that the core path does not need lives behind a package export, so `yarn size:check` keeps the core entries within their gzip tolerance. Nothing installs itself on import: consumers opt in by importing from the entry.
+    - `n4s/relationships` (`packages/n4s/src/exports/relationships.ts`) exports `describeSchema`, `resolveAffected`, `EnforceSchemaError` and the graph types. Core n4s only records rule metadata (`ruleMeta.ts`: kind, children, and the `.dependencies()` builder) and carries no graph code.
+    - `vest/relationships` (`packages/vest/src/exports/relationships.ts`) exports its own `create`, which resolves the schema's graph at creation (`checkSchemaRelationships`) and passes a `RunPlanner` (`planRun`) to `createPlannedSuite()` in `packages/vest/src/suite/createSuite.ts`. The core runner only calls the `RelationshipPlan` hooks declared in `packages/vest/src/suite/runPlanner.ts` (blocked fields, the changed selection, which schema verdicts a run replaces, callback data, kept values), so suites from `create` in `vest` have no `changed()` and carry none of the planner. The entry registers each suite's schema in `suiteSchemas` for `describeSuite()` (`packages/vest/src/suite/describeSuite.ts`), and re-exports the n4s helpers and types so applications depend on `vest` alone.
+    - Keep package boundaries clean: the planner reaches n4s graph internals (`resolveRelationships`, `checkRelationshipPaths`, `relationshipsWithin`, `isLazyFactoryError`) only through the sealed `n4s/internal` entry (`packages/n4s/src/exports/internal.ts`), keeping `n4s/relationships` purely public.
+    - Dependency subpaths (`n4s/relationships`, `n4s/internal`) are external in the tsdown build, so emitted declarations reference the dependency instead of re-declaring its unique symbols. The root `tsconfig.json` maps `n4s`, `n4s/relationships`, and `n4s/internal` to their source entries for the same reason.
+    - Changing the core bundle size (for example a core bug fix) requires re-recording `scripts/bundle-size.baseline.json` with `yarn size:update` in a commit that states the reason.
+
 ### D. Naming Conventions
 
 - **Hooks**: All functions that interact with runtime state must be prefixed with `use` (e.g., `useEmit`, `useReprocessTree`, `useOnTestStart`).

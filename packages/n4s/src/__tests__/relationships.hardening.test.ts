@@ -4,6 +4,7 @@ import { isLazyFactoryError, resolveRelationships } from '../exports/internal';
 import {
   describeSchema,
   EnforceSchemaError,
+  resolveAffected,
   type EnforceSchemaErrorCode,
 } from '../exports/relationships';
 import { compose, enforce } from '../n4s';
@@ -105,6 +106,8 @@ describe('rule metadata', () => {
     const entry = await import('../exports/relationships');
     expect(entry.describeSchema).not.toBe(describeSchema);
     expect(entry.describeSchema(schema)).toEqual(describeSchema(schema));
+    expect(entry.resolveAffected).not.toBe(resolveAffected);
+    expect(entry.resolveAffected(schema, 'a', {})).toEqual([['a'], ['b']]);
   });
 });
 
@@ -484,6 +487,12 @@ describe('a field that is an array or a record', () => {
         effect: 'invalidate',
       },
     ]);
+    expect(
+      resolveAffected(schema, 'rows.q.a', { rows: { q: { a: 'x', b: 'y' } } }),
+    ).toEqual(expect.arrayContaining([['total']]));
+    expect(
+      resolveAffected(schema, 'rows.0.a', { rows: [{ a: 'x', b: 'y' }] }),
+    ).toEqual(expect.arrayContaining([['total']]));
   });
 
   it('relates a root field to the members of either kind', () => {
@@ -503,6 +512,12 @@ describe('a field that is an array or a record', () => {
         effect: 'invalidate',
       },
     ]);
+    expect(
+      resolveAffected(schema, 'total', { rows: { q: { a: 'x', b: 'y' } } }),
+    ).toEqual([['total'], ['rows', 'q', 'a']]);
+    expect(
+      resolveAffected(schema, 'total', { rows: [{ a: 'x', b: 'y' }] }),
+    ).toEqual([['total'], ['rows', 0, 'a']]);
   });
 
   it('relates members of the same kind only', () => {
@@ -524,6 +539,12 @@ describe('a field that is an array or a record', () => {
         target: ['rows', record, 'b'],
         effect: 'invalidate',
       },
+    ]);
+    expect(
+      resolveAffected(schema, 'rows.q.a', { rows: { q: { a: 'x', b: 'y' } } }),
+    ).toEqual([
+      ['rows', 'q', 'a'],
+      ['rows', 'q', 'b'],
     ]);
   });
 
@@ -639,6 +660,25 @@ describe('recursive lazy() factories', () => {
     expect(() => resolveRelationships(freshList())).not.toThrow();
   });
 
+  it('plan without recursing through the fresh schemas', () => {
+    const list = freshList();
+    // A selected container selects its declared descendants once; the
+    // recursion stops at the repeated factory.
+    expect(resolveAffected(list, 'next', {})).toEqual([
+      ['next'],
+      ['next', 'value'],
+      ['next', 'next'],
+    ]);
+    const cyclic: any = { value: 'a' };
+    cyclic.next = cyclic;
+    expect(resolveAffected(list, 'next', cyclic)).toEqual(
+      expect.arrayContaining([['next']]),
+    );
+    expect(
+      resolveAffected(freshTree(), 'children', { children: [{}] }),
+    ).toEqual(expect.arrayContaining([['children']]));
+  });
+
   it('still reject declarations inside the recursion', () => {
     function declared(): any {
       return enforce
@@ -711,6 +751,9 @@ describe('unsupported arguments and placements', () => {
       expect(error.code).toBe('INVALID_ARGUMENTS');
       expect(error.message).toMatch(
         /dependencies\(\) takes a single argument, received 2/,
+      );
+      expect(caught(() => resolveAffected(declared, 'a', {})).code).toBe(
+        'INVALID_ARGUMENTS',
       );
     }
   });

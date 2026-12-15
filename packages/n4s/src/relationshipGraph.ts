@@ -138,7 +138,7 @@ function appendNode(
  * factory that returns a fresh schema creates a new lazy() rule at every
  * level, but each one calls the same function.
  */
-function recursionKey(rule: object): object {
+export function recursionKey(rule: object): object {
   const { kind, children } = meta(rule);
   const factory = kind === 'lazy' ? (children as unknown[])[1] : undefined;
   return isFunction(factory) ? factory : rule;
@@ -546,7 +546,7 @@ function addEdge(
   context.relationships.push({ source, target, effect });
 }
 
-function childrenOf(
+export function childrenOf(
   kind: string | undefined,
   children: unknown,
   path: SchemaPath,
@@ -782,7 +782,7 @@ function unwrapRule(
   );
 }
 
-function isNode(value: unknown): value is object {
+export function isNode(value: unknown): value is object {
   return isObject(value) || isFunction(value);
 }
 

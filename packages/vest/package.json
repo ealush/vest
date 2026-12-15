@@ -123,6 +123,16 @@
         "default": "./dist/exports/parser.mjs"
       }
     },
+    "./exports/relationships": {
+      "require": {
+        "types": "./types/exports/relationships.d.cts",
+        "default": "./dist/exports/relationships.cjs"
+      },
+      "import": {
+        "types": "./types/exports/relationships.d.mts",
+        "default": "./dist/exports/relationships.mjs"
+      }
+    },
     "./exports/SuiteSerializer": {
       "require": {
         "types": "./types/exports/SuiteSerializer.d.cts",
@@ -226,6 +236,16 @@
       "import": {
         "types": "./types/exports/parser.d.mts",
         "default": "./dist/exports/parser.mjs"
+      }
+    },
+    "./relationships": {
+      "require": {
+        "types": "./types/exports/relationships.d.cts",
+        "default": "./dist/exports/relationships.cjs"
+      },
+      "import": {
+        "types": "./types/exports/relationships.d.mts",
+        "default": "./dist/exports/relationships.mjs"
       }
     },
     "./SuiteSerializer": {

@@ -7,7 +7,7 @@ import {
   type Stringable,
 } from 'vest-utils';
 import { StandardSchemaV1 } from 'vest-utils/standardSchemaSpec';
-import { deriveRule } from '../../ruleMeta';
+import { deriveRule, setRuleMessage } from '../../ruleMeta';
 
 import { RuleInstance } from '../../utils/RuleInstance';
 
@@ -114,6 +114,7 @@ export function createChainBuilder<T extends RuleInstance<any, any>>(
   const message = (msg: Stringable): T => {
     if (msg) {
       lazyMessage = msg;
+      setRuleMessage(proxy, msg);
     }
     return proxy;
   };

@@ -1,14 +1,18 @@
 {
   "minimal suite (create, test, enforce)": {
-    "minified": 68663,
-    "gzip": 22480
+    "minified": 70970,
+    "gzip": 23331
   },
   "schema suite (create, test, enforce.shape)": {
-    "minified": 68696,
-    "gzip": 22495
+    "minified": 71003,
+    "gzip": 23350
   },
   "n4s only (enforce)": {
-    "minified": 21324,
-    "gzip": 7255
+    "minified": 21403,
+    "gzip": 7276
+  },
+  "relationships suite (vest/relationships)": {
+    "minified": 96879,
+    "gzip": 32267
   }
 }

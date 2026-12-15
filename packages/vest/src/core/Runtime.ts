@@ -15,6 +15,8 @@ import {
   TSchema,
 } from '../suiteResult/SuiteResultTypes';
 
+import type { RunPlanner } from '../suite/runPlanner';
+
 import { TIsolateSuite } from './isolate/IsolateSuite/IsolateSuite';
 import { useReprocessTree } from './isolate/registerTests';
 
@@ -28,6 +30,7 @@ type StateExtra = {
   fieldCallbacks: TinyState<FieldCallbacks>;
   suiteId: string;
   suiteResultCache: CacheApi<SuiteResult<TFieldName, TGroupName, TSchema>>;
+  planner?: RunPlanner;
   strict?: boolean;
 };
 const createSuiteResultCache = () =>
@@ -35,14 +38,17 @@ const createSuiteResultCache = () =>
 
 export function useCreateVestState({
   VestReconciler,
+  planner,
   strict,
 }: {
   VestReconciler: IReconciler;
+  planner?: RunPlanner;
   strict?: boolean;
 }) {
   const stateRef: StateExtra = {
     doneCallbacks: createTinyState<DoneCallbacks>(() => []),
     fieldCallbacks: createTinyState<FieldCallbacks>(() => ({})),
+    planner,
     strict,
     suiteId: seq(),
     suiteResultCache: createSuiteResultCache(),
@@ -61,6 +67,11 @@ export function useDoneCallbacks() {
 
 export function useFieldCallbacks() {
   return useVestState().fieldCallbacks();
+}
+
+/** The relationship planner of a suite from `vest/relationships`. */
+export function useRunPlanner(): RunPlanner | undefined {
+  return useVestState().planner;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { createCascade } from 'context';
 import { assign, TinyState, createTinyState, DynamicValue } from 'vest-utils';
+import type { TIsolateFocused } from 'vestjs-runtime';
 
 import { Modes } from '../../hooks/optional/Modes';
 import { SuiteModifiers } from '../../suite/SuiteTypes';
@@ -31,6 +32,8 @@ type CTXType = {
   mode: TinyState<Modes>;
   suiteParams: any[];
   currentTest?: TIsolateTest;
+  changedFocus?: TIsolateFocused;
+  blocked?: readonly string[];
   skipped?: boolean;
   schema: TSchema;
   modifiers: TInternalModifiers<TFieldName>;
@@ -54,6 +57,13 @@ export function useInclusion() {
 
 export function useMode() {
   return SuiteContext.useX().mode();
+}
+
+/** A planned run skips a field whose dependency failed its schema. */
+export function useIsBlocked(fieldName: string): boolean {
+  return !!SuiteContext.use()?.blocked?.some(
+    field => fieldName === field || fieldName.startsWith(`${field}.`),
+  );
 }
 
 export function useSkipped() {

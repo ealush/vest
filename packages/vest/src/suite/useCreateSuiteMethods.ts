@@ -3,7 +3,7 @@ import { VestRuntime } from 'vestjs-runtime';
 
 import { useEmit, usePrepareEmitter, Subscribe } from '../core/VestBus/VestBus';
 
-import { useLoadSuite } from '../core/Runtime';
+import { useLoadSuite, useRunPlanner } from '../core/Runtime';
 import { TIsolateSuite } from '../core/isolate/IsolateSuite/IsolateSuite';
 import {
   TFieldName,
@@ -14,9 +14,14 @@ import {
 import { bindSuiteSelectors } from '../suiteResult/selectors/suiteSelectors';
 import { useCreateSuiteResult } from '../suiteResult/suiteResult';
 
-import { SuiteModifiers, SuiteCallbackWithSchema } from './SuiteTypes';
+import {
+  SuiteModifiers,
+  SuiteRuntimeModifiers,
+  SuiteCallbackWithSchema,
+} from './SuiteTypes';
 import { useDeferDoneCallback } from './after/deferDoneCallback';
-import { createSuite } from './createSuite';
+import { createSuiteWith } from './createSuite';
+import type { RunPlanner } from './runPlanner';
 import { getStandardSchema } from './getStandardSchema';
 import { getTypedMethods } from './getTypedMethods';
 import { useCreateSuiteRunner } from './useCreateSuiteRunner';
@@ -36,7 +41,7 @@ export function useCreateSuiteMethods<
   S extends TSchema = undefined,
 >(
   suiteCallback: SuiteCallbackWithSchema<S, T>,
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
   subscribe: Subscribe,
   schema?: S,
 ) {
@@ -44,7 +49,7 @@ export function useCreateSuiteMethods<
     useCreateSuiteRunner<F, G, T, S>(suiteCallback, modifiers, schema),
   );
   const staticRunner = VestRuntime.persist(
-    createStaticRunner<F, G, T, S>(suiteCallback, schema),
+    createStaticRunner<F, G, T, S>(suiteCallback, schema, useRunPlanner()),
   );
 
   return useCreateSuiteMethodsHelper({
@@ -64,7 +69,7 @@ function useCreateSuiteMethodsHelper<
   S extends TSchema = undefined,
 >(ctx: {
   suiteCallback: SuiteCallbackWithSchema<S, T>;
-  modifiers: SuiteModifiers<F, G>;
+  modifiers: SuiteRuntimeModifiers<F, G>;
   subscribe: Subscribe;
   schema?: S;
   persistedRun: any;
@@ -87,7 +92,7 @@ function useGetSuiteMethods<
   S extends TSchema = undefined,
 >(ctx: {
   suiteCallback: SuiteCallbackWithSchema<S, T>;
-  modifiers: SuiteModifiers<F, G>;
+  modifiers: SuiteRuntimeModifiers<F, G>;
   subscribe: Subscribe;
   schema?: S;
   persistedRun: any;
@@ -102,7 +107,18 @@ function useGetSuiteMethods<
     get,
     ...bindSuiteSelectors<F, G, S>(get),
     ...getTypedMethods<F, G>(),
-    // focus and only must come after the spreads to prevent spread keys from overriding them
+    // Focus methods come after the spreads so their keys cannot be overridden.
+    ...(useRunPlanner() && {
+      changed: VestRuntime.persist((fields?: string | readonly string[]) =>
+        useCreateSuiteMethods<F, G, T, S>(
+          suiteCallback,
+          // The planner normalizes a single name.
+          { ...modifiers, changed: fields },
+          subscribe,
+          schema,
+        ),
+      ),
+    }),
     focus: VestRuntime.persist(
       useCreateFocus<F, G, T, S>(suiteCallback, modifiers, subscribe, schema),
     ),
@@ -119,7 +135,7 @@ function useGetLifecycleMethods<
   S extends TSchema = undefined,
 >(ctx: {
   suiteCallback: SuiteCallbackWithSchema<S, T>;
-  modifiers: SuiteModifiers<F, G>;
+  modifiers: SuiteRuntimeModifiers<F, G>;
   subscribe: Subscribe;
   schema?: S;
   persistedRun: any;
@@ -161,7 +177,7 @@ function useAddAfterHelper<
 >(
   ctx: {
     suiteCallback: SuiteCallbackWithSchema<S, T>;
-    modifiers: SuiteModifiers<F, G>;
+    modifiers: SuiteRuntimeModifiers<F, G>;
     subscribe: Subscribe;
     schema?: S;
     persistedRun: any;
@@ -213,7 +229,7 @@ function useCreateFocus<
   S extends TSchema = undefined,
 >(
   suiteCallback: SuiteCallbackWithSchema<S, T>,
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
   subscribe: Subscribe,
   schema?: S,
 ) {
@@ -251,7 +267,7 @@ function useCreateOnly<
   S extends TSchema = undefined,
 >(
   suiteCallback: SuiteCallbackWithSchema<S, T>,
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
   subscribe: Subscribe,
   schema?: S,
 ) {
@@ -278,13 +294,21 @@ function createStaticRunner<
   G extends TGroupName,
   T extends CB = CB,
   S extends TSchema = undefined,
->(suiteCallback: SuiteCallbackWithSchema<S, T>, schema?: S) {
+>(
+  suiteCallback: SuiteCallbackWithSchema<S, T>,
+  schema?: S,
+  planner?: RunPlanner,
+) {
   return function runStatic(
     ...runArgs: S extends undefined
       ? Parameters<T>
       : [data: InferSchemaData<S>, ...args: any[]]
   ) {
-    const suite = createSuite<F, G, T, S>(suiteCallback, schema);
+    // A suite from vest/relationships, the one with a planner, is strict.
+    const suite = createSuiteWith<F, G, T, S>(suiteCallback as T, schema, {
+      planner,
+      strict: !!planner,
+    });
     return suite.run(...(runArgs as Parameters<typeof suite.run>));
   };
 }

@@ -16,7 +16,7 @@ export class SummaryBase {
 }
 
 /** How a run was started. See `SuiteSummary['run']['mode']`. */
-export type RunMode = 'full' | 'focused';
+export type RunMode = 'full' | 'focused' | 'changed';
 /** Whether a run's parsed data covers the whole input. */
 export type ParseCoverage = 'complete' | 'partial';
 
@@ -34,9 +34,17 @@ export class SuiteSummary<
     /**
      * How the run was started: `'full'` for `suite.run()`, `'focused'` for a
      * run started from `only()`, `skip()`, `onlyGroup()`, `skipGroup()` or
-     * `focus()` on the suite.
+     * `focus()` on the suite, `'changed'` for `suite.changed()`.
      */
     readonly mode: RunMode;
+    /** The field names passed to `changed()`. Empty for other runs. */
+    readonly changed: readonly string[];
+    /**
+     * Fields whose tests did not run because a value they depend on failed
+     * its schema (suites from `vest/relationships`). Their earlier verdicts
+     * are cleared, as with `skipWhen()`. Nested fields use dotted paths.
+     */
+    readonly blocked: readonly string[];
     /**
      * `'complete'` when `data.parsed` is the complete parsed output of this
      * run's input (always the case without a schema), otherwise `'partial'`.
@@ -59,6 +67,8 @@ export class SuiteSummary<
       configurable: true,
       enumerable: false,
       value: {
+        blocked: Object.freeze([]),
+        changed: Object.freeze([]),
         mode: 'full',
         parseCoverage: 'complete',
         data: {

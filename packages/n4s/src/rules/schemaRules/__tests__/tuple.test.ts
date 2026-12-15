@@ -209,6 +209,7 @@ describe('enforce.tuple()', () => {
       const schema = enforce
         .tuple(enforce.isString(), enforce.isNumber())
         .message('Invalid coordinate');
+      // @ts-expect-error - intentionally passing wrong type
       const result = schema.run(['a', 'b']);
       expect(result.pass).toBe(false);
       expect(result.message).toBe('Invalid coordinate');

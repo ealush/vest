@@ -49,9 +49,9 @@ function getStandardSchemaValue<S extends TSchema = undefined>(
     return result.value as InferSchemaOutput<S>;
   }
 
-  // A schema can successfully parse without producing any Vest tests. In that
-  // case the SuiteResult is neutral (`valid: null`), but the parsed Standard
-  // Schema output is still available in the run metadata.
+  // When there are no errors but SuiteResult is not valid: true (for example,
+  // skipped or unrun user tests alongside a schema), `value` is omitted while
+  // the parsed Standard Schema output is still available in the run metadata.
   if (result.types !== undefined) {
     return result.run?.data?.parsed as InferSchemaOutput<S>;
   }

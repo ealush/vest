@@ -18,6 +18,7 @@ import { TestWalker } from '../isolate/IsolateTest/TestWalker';
 import { VestTest } from '../isolate/IsolateTest/VestTest';
 
 import { useOnTestStart, useRegisterSubtree } from '../isolate/registerTests';
+import { useSchemaIsolate } from '../../suiteResult/schemaIsolate';
 import { useRegistryBusEvents } from '../test/TestRegistry';
 
 import { Events } from './BusEvents';
@@ -55,6 +56,7 @@ export function useInitVestBus() {
   });
 
   VestBus.on('ASYNC_ISOLATE_DONE', (isolate: TIsolate) => {
+    if (VestRuntime.useIsStable()) useOmitOptionalFields();
     if (VestTest.is(isolate)) {
       if (!VestTest.isCanceled(isolate).unwrap()) {
         const { fieldName } = VestTest.getData(isolate);
@@ -65,7 +67,6 @@ export function useInitVestBus() {
     }
 
     if (VestRuntime.useIsStable()) {
-      // When no more async tests are running, emit the done event
       VestBus.emit('ALL_RUNNING_TESTS_FINISHED');
     }
   });
@@ -77,14 +78,6 @@ export function useInitVestBus() {
 
   // Called when all the tests, including async, are done running
   VestBus.on('ALL_RUNNING_TESTS_FINISHED', () => {
-    // Small optimization. We don't need to run this if there are no async tests
-    // The reason is that we run this function immediately after the suite callback
-    // is run, so if the suite is only comprised of sync tests, we don't need to
-    // run this function twice since we know for a fact the state is up to date
-    if (TestWalker.someTests(VestTest.isAsyncTest)) {
-      useOmitOptionalFields();
-    }
-
     // resolve the suite's promise
     const root = VestRuntime.useAvailableRoot<TIsolateSuite>();
     if (root) {
@@ -100,6 +93,7 @@ export function useInitVestBus() {
     useExpireSuiteResultCache();
 
     TestWalker.resetField(fieldName);
+    useClearSchemaPass(fieldName);
   });
 
   VestBus.on('SUITE_RUN_STARTED', () => {});
@@ -111,13 +105,13 @@ export function useInitVestBus() {
 
   VestBus.on('SUITE_CALLBACK_RUN_FINISHED', () => {
     useExpireSuiteResultCache();
+    useOmitOptionalFields();
 
     if (VestRuntime.useIsStable()) {
       // When no more async tests are running, emit the done event
       VestBus.emit('ALL_RUNNING_TESTS_FINISHED');
     }
 
-    useOmitOptionalFields();
     useRunSyncFieldCallbacks();
     useRunDoneCallbacks();
   });
@@ -126,6 +120,7 @@ export function useInitVestBus() {
     useExpireSuiteResultCache();
 
     TestWalker.removeTestByFieldName(fieldName);
+    useClearSchemaPass(fieldName);
   });
 
   VestBus.on('RESET_SUITE', () => {
@@ -179,3 +174,30 @@ export type Subscribe = {
   ): CB<void>;
   (cb: CB): CB<void>;
 };
+
+/**
+ * Schema fields have no tests to reset, so resetting or removing a top-level
+ * schema field withdraws its schema verdict. Like a required test that has not
+ * run, a withdrawn field keeps the suite invalid until it passes again.
+ */
+function resolveSchemaField(
+  fields: string[] | undefined,
+  fieldName: TFieldName,
+): string | undefined {
+  if (!fields) return undefined;
+  const name = String(fieldName);
+  if (fields.includes(name)) return name;
+  const [topLevel] = name.split(/[.[]/);
+  return fields.includes(topLevel) ? topLevel : undefined;
+}
+
+function useClearSchemaPass(fieldName: TFieldName) {
+  const data = useSchemaIsolate()?.data;
+  const topLevel = resolveSchemaField(data?.schemaFields, fieldName);
+  if (!topLevel || !data) return;
+  data.withdrawnSchemaFields = Array.from(
+    new Set<string>(data.withdrawnSchemaFields).add(topLevel),
+  );
+  data.schemaPassed = false;
+  data.schemaWithdrawn = true;
+}

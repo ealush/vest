@@ -17,6 +17,9 @@ keywords:
     lazy,
     recursive,
     tuple,
+    dependencies,
+    dependsOn,
+    describeSchema,
   ]
 ---
 
@@ -38,10 +41,11 @@ These rules are available in `enforce`:
   - [enforce.record() - dynamic object matching](#enforcerecord---dynamic-object-matching)
   - [enforce.lazy() - recursive schemas](#enforcelazy---recursive-schemas)
   - [enforce.tuple() - fixed-length array validation](#enforcetuple---fixed-length-array-validation)
+- [Field relationships - dependencies()](#field-relationships---dependencies)
 
 ## enforce.shape() - Lean schema validation.
 
-`enforce.shape()` validates the structure of an object.
+`enforce.shape()` validates the structure of an object. Treat the fields object as fixed once the shape is made: to add a field, make a new shape. Mutating the object afterwards is unsupported, and the relationship graph that `describeSchema()` returns is computed once per shape.
 
 ```js
 enforce({
@@ -344,6 +348,53 @@ const pointSchema = enforce.shape({
 type Point = enforce.infer<typeof pointSchema>;
 // { label: string; coords: [number, number] }
 ```
+
+## Field relationships - dependencies()
+
+A schema can also record its dependencies. A dependency describes which input values a field's validation result depends on, for example that the result of `confirm` depends on `password`. The declaration doesn't change how the schema validates. It's metadata that a Vest suite created with `create` from `vest/relationships` uses to choose what a change affects (see [`suite.changed()`](../../guides/schema-relationships.md)), and that `describeSchema()` returns as JSON.
+
+```ts
+import { enforce } from 'n4s';
+import { describeSchema, resolveAffected } from 'n4s/relationships';
+
+export const signup = enforce
+  .shape({
+    password: enforce.isString(),
+    confirm: enforce.isString(),
+    rows: enforce.isArrayOf(
+      enforce.shape({ country: enforce.isString(), state: enforce.isString() }),
+    ),
+  })
+  .dependencies($ => {
+    $.confirm.dependsOn($.password);
+    $.rows.$item.state.dependsOn($.rows.$item.country);
+  });
+
+export const graph = describeSchema(signup);
+// { version: 1, relationships: [
+//   { source: ['password'], target: ['confirm'], effect: 'invalidate' },
+//   { source: ['rows', { type: 'item', binding: 'array' }, 'country'],
+//     target: ['rows', { type: 'item', binding: 'array' }, 'state'], effect: 'invalidate' },
+// ] }
+
+export const affected = resolveAffected(signup, 'rows.1.country', {
+  password: '',
+  confirm: '',
+  rows: [
+    { country: 'US', state: 'CA' },
+    { country: 'CA', state: 'ON' },
+  ],
+});
+// [['rows', 1, 'country'], ['rows', 1, 'state']]
+```
+
+- `.dependencies($ => ...)` works on `shape()`, `loose()`, `partial()`, `pick()` and `omit()` and returns a new schema. `$` is typed against the schema, so paths autocomplete and typos fail to compile. Inside the builder, `$.target.dependsOn($.source)` declares one dependency; pass an array for several sources, and use `$item` for any member of `isArrayOf()` or `record()`.
+- Paths are relative to the schema `.dependencies()` is called on, so a nested schema keeps its relationships wherever it is mounted.
+- `describeSchema()` and `resolveAffected()` come from `n4s/relationships` (or `vest/relationships` in a Vest app). Declaring relationships needs no import.
+- Neither `describeSchema()` nor `resolveAffected()` runs validation rules or parsers.
+- A custom rule named `dependencies`, registered with `enforce.extend()`, keeps working as before and replaces the `.dependencies()` builder on rule chains.
+
+Read [Schema Relationships and Changed Runs](../../guides/schema-relationships.md) for the full contract, and the [recipes](../../recipes/schema_relationships_recipes.md) for patterns.
 
 ## Schema Parsing
 

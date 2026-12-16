@@ -65,7 +65,7 @@ r.value; // { name: 'Bob', age: 42 } — age as it was last validated
 r.run.parseCoverage; // 'partial'
 ```
 
-Run the whole suite before relying on `result.value` for the current input, for example on submission.
+Validate the whole input before relying on `result.value` for the current input. On submission, use `await suite.runStatic(snapshot)`.
 
 When the schema rejects the input, the suite callback receives the input as it was passed in, so your tests can still run and report their messages. The callback's parameter type describes the parsed output, so a field that failed parsing can still hold its original form inside a test.
 

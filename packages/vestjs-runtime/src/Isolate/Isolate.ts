@@ -80,6 +80,11 @@ function useRunAsNew<Callback extends CB = CB>(
 ): ReturnType<Callback> {
   const runtimeRoot = VestRuntime.useRuntimeRoot();
 
+  if (!runtimeRoot) {
+    // The root isolate: a new run starts.
+    VestRuntime.useClearImplicitOnly();
+  }
+
   // We're creating a new child isolate context where the local history node
   // is the current history node, thus advancing the history cursor.
   const output = VestRuntime.Run(

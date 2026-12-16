@@ -70,9 +70,26 @@ function createSuite<
   T extends CB = CB,
   S extends TSchema = undefined,
 >(suiteCallback: T, schema?: S): Suite<F, G, T, S> {
+  return createSuiteWith(suiteCallback, schema);
+}
+
+/** Options of suites that Vest's own entry points create. */
+export type SuiteOptions = {
+  /** Strict schema validity (see useIsStrictSchemaSuite). */
+  strict?: boolean;
+};
+
+/** Creates a suite with internal options. */
+// @vx-allow use-use
+export function createSuiteWith<
+  F extends TFieldName = TFieldName,
+  G extends TGroupName = TGroupName,
+  T extends CB = CB,
+  S extends TSchema = undefined,
+>(suiteCallback: T, schema?: S, options: SuiteOptions = {}): Suite<F, G, T, S> {
   const suiteCallbackResult = validateSuiteCallback(suiteCallback).unwrap();
 
-  const stateRef = useCreateVestState({ VestReconciler });
+  const stateRef = useCreateVestState({ VestReconciler, ...options });
 
   return VestRuntime.Run(stateRef, () => {
     const VestBus = useInitVestBus();

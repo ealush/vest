@@ -51,6 +51,24 @@ if (result.isValid()) {
 
 Use `result.value` only after a successful result. Invalid and pending results do not expose a valid parsed output.
 
+## Focused runs and best-effort output
+
+`only()` and `focus()` run the user tests for the focused fields and report schema errors only for those fields. When the whole input passes the schema, the suite callback and a successful result still receive the complete parsed output, at the cost of parsing the whole input once.
+
+When a field outside the focus fails the schema, it keeps its previous verdict and is not reported, and `result.run.parseCoverage` is `'partial'`. Focus keeps the verdicts of the fields it leaves out, and also the input each field had when it last passed. When every field has a kept input and those inputs pass the schema together, `result.value` is their complete parsed output; rules that span fields (a rule that reads a sibling, a refinement over the whole object) hold for it. Otherwise `result.value` is this run's data, with the focused fields parsed. A retained failure stays until its field is checked again: focus keeps the verdicts of the fields it leaves out.
+
+```ts
+suite.run({ name: 'Ann', age: '42' }); // valid, value { name: 'Ann', age: 42 }
+const r = suite.only('name').run({ name: 'Bob', age: 'oops' });
+r.valid; // true: age kept its passing verdict
+r.value; // { name: 'Bob', age: 42 } — age as it was last validated
+r.run.parseCoverage; // 'partial'
+```
+
+Run the whole suite before relying on `result.value` for the current input, for example on submission.
+
+When the schema rejects the input, the suite callback receives the input as it was passed in, so your tests can still run and report their messages. The callback's parameter type describes the parsed output, so a field that failed parsing can still hold its original form inside a test.
+
 ## Keep the execution APIs distinct
 
 | Situation                                  | API                                      |

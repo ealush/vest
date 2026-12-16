@@ -125,4 +125,6 @@ export function MyForm({ actionData }) {
 
 Once resumed, `suite.hasErrors()`, `suite.isValid()`, and other selectors will return data reflecting the server-side run. Subsequent calls to `suite.run()` on the client will update this state normally.
 
+Parsed values aren't serialized, so a resumed schema suite has no `value` until a client run establishes it again. A suite whose callback declares no tests (a schema-only suite) is valid only with a `value`, so it stays invalid until that run.
+
 For a deep dive into this pattern, read **[Server-Side Rendering & Hydration](./suite_serialization.md)**.

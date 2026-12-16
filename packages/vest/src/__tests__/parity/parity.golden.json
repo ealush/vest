@@ -2829,19 +2829,29 @@
       "warnings": [],
       "groups": {},
       "tests": {},
-      "valid": false,
-      "issues": [],
+      "valid": true,
+      "value": {
+        "profile": {
+          "name": "ok"
+        },
+        "other": "x"
+      },
       "types": {
         "input": {
           "profile": {
             "name": "ok"
           },
           "other": "x"
+        },
+        "output": {
+          "profile": {
+            "name": "ok"
+          },
+          "other": "x"
         }
       },
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "isValid": true,
+      "isPending": false
     }
   ],
   "schema: only() after a failing full run": [

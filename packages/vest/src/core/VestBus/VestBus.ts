@@ -19,6 +19,12 @@ import { VestTest } from '../isolate/IsolateTest/VestTest';
 
 import { useOnTestStart, useRegisterSubtree } from '../isolate/registerTests';
 import { useSchemaIsolate } from '../../suiteResult/schemaIsolate';
+import {
+  KEPT_OUTPUT,
+  KEPT_VALUES,
+  keptValuesOf,
+  withoutKeptValue,
+} from '../../suite/keptSchemaValues';
 import { useRegistryBusEvents } from '../test/TestRegistry';
 
 import { Events } from './BusEvents';
@@ -200,4 +206,9 @@ function useClearSchemaPass(fieldName: TFieldName) {
   );
   data.schemaPassed = false;
   data.schemaWithdrawn = true;
+  (data as Record<PropertyKey, unknown>)[KEPT_OUTPUT] = undefined;
+  (data as Record<PropertyKey, unknown>)[KEPT_VALUES] = withoutKeptValue(
+    keptValuesOf(data),
+    topLevel,
+  );
 }

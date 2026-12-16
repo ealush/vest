@@ -28,18 +28,22 @@ type StateExtra = {
   fieldCallbacks: TinyState<FieldCallbacks>;
   suiteId: string;
   suiteResultCache: CacheApi<SuiteResult<TFieldName, TGroupName, TSchema>>;
+  strict?: boolean;
 };
 const createSuiteResultCache = () =>
   cache<SuiteResult<TFieldName, TGroupName, TSchema>>();
 
 export function useCreateVestState({
   VestReconciler,
+  strict,
 }: {
   VestReconciler: IReconciler;
+  strict?: boolean;
 }) {
   const stateRef: StateExtra = {
     doneCallbacks: createTinyState<DoneCallbacks>(() => []),
     fieldCallbacks: createTinyState<FieldCallbacks>(() => ({})),
+    strict,
     suiteId: seq(),
     suiteResultCache: createSuiteResultCache(),
   };
@@ -57,6 +61,16 @@ export function useDoneCallbacks() {
 
 export function useFieldCallbacks() {
   return useVestState().fieldCallbacks();
+}
+
+/**
+ * Strict schema validity, for suites from `vest/relationships`: a schema suite
+ * is valid only with an established output, so every schema field must have
+ * passed, and a suite resumed from serialized state is valid only after a run
+ * establishes its output again. Suites from `vest` keep the released rules.
+ */
+export function useIsStrictSchemaSuite(): boolean {
+  return !!useVestState().strict;
 }
 
 function useSuiteId() {

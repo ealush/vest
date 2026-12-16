@@ -1,7 +1,7 @@
 import { assign, isEmpty } from 'vest-utils';
 import { VestRuntime } from 'vestjs-runtime';
 
-import { useSuiteResultCache } from '../core/Runtime';
+import { useIsStrictSchemaSuite, useSuiteResultCache } from '../core/Runtime';
 import { TIsolateSuite } from '../core/isolate/IsolateSuite/IsolateSuite';
 import { Severity } from './Severity';
 import {
@@ -13,6 +13,8 @@ import {
 } from './SuiteResultTypes';
 import { suiteSelectors } from './selectors/suiteSelectors';
 import { useProduceSuiteSummary } from './selectors/useProduceSuiteSummary';
+import { keptOutputOf } from '../suite/keptSchemaValues';
+
 import { useSchemaIsolate } from './schemaIsolate';
 import { suiteResultIssues } from './standardSchemaIssues';
 
@@ -21,7 +23,6 @@ import { suiteResultIssues } from './standardSchemaIssues';
 type RunData = {
   schema: unknown;
   output: unknown;
-  sourceInput?: unknown;
   run: SuiteSummary<string, string, unknown, any>['run'];
 };
 const runs = new WeakMap<object, WeakMap<object, RunData>>();
@@ -38,10 +39,6 @@ function useRuns() {
 
 export function useSetRunData(data: RunData): void {
   useRuns().set(VestRuntime.useAvailableRoot(), data);
-}
-
-export function usePreviousRunData(): RunData | undefined {
-  return useRuns().get(VestRuntime.useAvailableRoot());
 }
 
 export function useCreateSuiteResult<
@@ -64,24 +61,67 @@ function useBuildSuiteResult<
   const data = useRuns().get(VestRuntime.useAvailableRoot());
   const summary = useProduceSuiteSummary<F, G, D, S>();
   const schemaData = useSchemaData();
-  applySchemaVerdict(
-    summary,
-    !!schemaData.schemaWithdrawn,
-    !!schemaData.schemaPassed,
-  );
-  return buildRunView(summary, schema, data);
+  const strict = useIsStrictSchemaSuite();
+  applySchemaVerdict(summary, schemaData, strict);
+  return buildRunView(summary, schema, { data, schemaData, strict });
 }
 
 function buildRunView<F extends string, G extends string, S, D>(
   summary: SuiteSummary<F, G, D, S>,
   schema: unknown,
-  data?: RunData,
+  {
+    data,
+    schemaData,
+    strict,
+  }: { data?: RunData; schemaData: SchemaData; strict: boolean },
 ): SuiteResult<F, G, S, D> {
   if (data) {
     summary.run = data.run as typeof summary.run;
     return buildView(summary, data.schema, data.output);
   }
-  return buildView(summary, schema, undefined);
+  // A resumed suite has no run metadata of its own: only the schema verdict
+  // tells whether its parsed data was complete.
+  summary.run = {
+    ...summary.run,
+    parseCoverage:
+      schema && !schemaData.schemaCompletePassed ? 'partial' : 'complete',
+  };
+  return buildView(
+    summary,
+    schema,
+    restoredOutput(summary, schema, schemaData, strict),
+  );
+}
+
+/**
+ * A resumed suite's output: the whole output its last run established. It
+ * isn't serialized, so a suite resumed from serialized state has none. Its
+ * fields keep their verdicts, and so does a suite with tests, as released. A
+ * schema-only suite, or a strict one, isn't valid until a run establishes its
+ * output again, so its valid result always has its output.
+ */
+function restoredOutput(
+  summary: { tests: object; valid: boolean | null },
+  schema: unknown,
+  schemaData: SchemaData,
+  strict: boolean,
+): unknown {
+  if (!schema || !schemaData.schemaValidation) return undefined;
+  const kept = keptOutputOf(schemaData);
+  withholdWithoutOutput(summary, !!kept, strict);
+  return kept?.value;
+}
+
+function withholdWithoutOutput(
+  summary: { tests: object; valid: boolean | null },
+  hasOutput: boolean,
+  strict: boolean,
+): void {
+  if (!hasOutput && needsOutput(summary, strict)) summary.valid = false;
+}
+
+function needsOutput(summary: { tests: object }, strict: boolean): boolean {
+  return strict || isEmpty(summary.tests);
 }
 
 function buildView<F extends string, G extends string, S, D>(
@@ -109,7 +149,9 @@ function buildView<F extends string, G extends string, S, D>(
 }
 
 type SchemaData = {
+  schemaCompletePassed?: boolean;
   schemaPassed?: boolean;
+  schemaValidation?: boolean;
   schemaWithdrawn?: boolean;
 };
 
@@ -117,16 +159,31 @@ function useSchemaData(): SchemaData {
   return useSchemaIsolate()?.data ?? {};
 }
 
+// A withdrawn schema field keeps a suite invalid until it is validated again.
+// A strict suite is valid only with an established output: tests alone cannot
+// make it valid. Without tests, an established output is enough.
 function applySchemaVerdict(
   summary: { tests: object; valid: boolean | null },
-  schemaWithdrawn: boolean,
-  schemaPassed: boolean,
+  { schemaPassed, schemaValidation, schemaWithdrawn }: SchemaData,
+  strict: boolean,
 ) {
-  if (schemaWithdrawn) {
+  if (!schemaValidation) return;
+  if (failsVerdict({ schemaPassed, schemaWithdrawn }, strict)) {
     summary.valid = summary.valid && false;
-  } else if (schemaPassed && isEmpty(summary.tests)) {
+  } else if (isSchemaOnlyPass(summary, schemaPassed)) {
     summary.valid = true;
   }
+}
+
+function failsVerdict(
+  { schemaPassed, schemaWithdrawn }: SchemaData,
+  strict: boolean,
+): boolean {
+  return strict ? !schemaPassed : !!schemaWithdrawn;
+}
+
+function isSchemaOnlyPass(summary: { tests: object }, passed?: boolean) {
+  return !!passed && isEmpty(summary.tests);
 }
 
 export function constructSuiteResultObject<

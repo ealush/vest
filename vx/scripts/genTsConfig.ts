@@ -104,7 +104,9 @@ function rootTsConfigTemplate(): TsConfig {
       paths: {
         anyone: ['./packages/anyone/src'],
         context: ['./packages/context/src'],
-        n4s: ['./packages/n4s/src'],
+        n4s: ['./packages/n4s/src/n4s.ts'],
+        'n4s/internal': ['./packages/n4s/src/exports/internal.ts'],
+        'n4s/relationships': ['./packages/n4s/src/exports/relationships.ts'],
         'n4s/*': ['./packages/n4s/src/*'],
         vast: ['./packages/vast/src'],
         vest: ['./packages/vest/src'],

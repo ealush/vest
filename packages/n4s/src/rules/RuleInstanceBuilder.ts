@@ -1,5 +1,6 @@
 import type { DropFirst } from 'vest-utils';
 
+import type { RuleMessageValue } from '../ruleMeta';
 import type { RuleInstance } from '../utils/RuleInstance';
 
 type InferRuleReturn<TValue, TFunc> = TFunc extends (...args: any[]) => {
@@ -21,6 +22,12 @@ export type BuildRuleInstance<
   TArgs extends [any, ...any[]],
   TRules extends Record<string, (...args: any[]) => any>,
 > = RuleInstance<TValue, TArgs> & {
+  /**
+   * Sets a custom failure message. The result keeps its output type and
+   * chain. Like the legacy untyped method, it accepts any input.
+   */
+  message: (msg: RuleMessageValue) => BuildRuleInstance<TValue, [any], TRules>;
+} & {
   [K in keyof TRules]: (
     ...args: DropFirst<Parameters<TRules[K]>>
   ) => BuildRuleInstance<InferRuleReturn<TValue, TRules[K]>, TArgs, TRules>;

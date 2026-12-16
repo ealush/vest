@@ -8,6 +8,7 @@ import {
   isValidSchemaInput,
 } from './schemaObjectUtils';
 import { loose } from './loose';
+import type { Prettify } from './schemaRulesTypes';
 import type { ShapeType, ShapeInputType } from './shape';
 
 /**
@@ -42,5 +43,10 @@ export function omit<T extends Record<string, any>>(
   return baseRes.pass ? RuleRunReturn.Passing(baseRes.type as T) : baseRes;
 }
 
+// Like loose(), the other keys of the input are accepted and kept at
+// runtime, so the input type allows them; the output names the kept keys.
 export type OmitRuleInstance<S extends Record<string, RuleInstance<any>>> =
-  RuleInstance<ShapeType<S>, [ShapeInputType<S>]>;
+  RuleInstance<
+    ShapeType<S>,
+    [Prettify<ShapeInputType<S> & Record<string, unknown>>]
+  >;

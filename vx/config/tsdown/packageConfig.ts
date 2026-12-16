@@ -35,6 +35,7 @@ export function createPackageConfig({
 }: PackageConfigOptions): UserConfig {
   const packageName = readPackageName(packageDir);
   const mainEntry = vxPath.packageSrc(packageName, `${packageName}.ts`);
+  const dependencies = readDependencies(packageDir);
 
   return defineConfig({
     alias: {
@@ -48,6 +49,15 @@ export function createPackageConfig({
       resolver: 'oxc',
     },
     entry: [mainEntry, vxPath.packageSrcExports(packageName, '*.ts')],
+    // Keep dependency subpath imports external in declaration bundles too so
+    // shared types and symbols are referenced rather than re-declared inline.
+    external: [
+      packageName,
+      ...dependencies.map(
+        name =>
+          new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(/|$)`),
+      ),
+    ],
     exports: {
       all: true,
       devExports,
@@ -104,10 +114,12 @@ type ExportsMap = Record<string, string | ExportsEntry>;
  * Represents a single export entry with conditional exports.
  * Supports "types", "import", "require", "default", and other custom conditions.
  */
+type ConditionalTarget = string | { default: string; types: string };
+
 type ExportsEntry = {
   default?: string;
-  import?: string;
-  require?: string;
+  import?: ConditionalTarget;
+  require?: ConditionalTarget;
   types?: string;
   [key: string]: unknown;
 };
@@ -193,6 +205,18 @@ function readPackageName(packageDir: string): string {
   const pkgJsonPath = vxPath.packageJson(path.basename(packageDir));
   const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
   return pkgJson.name;
+}
+
+/**
+ * Reads the runtime dependency names from the package.json file.
+ *
+ * @param packageDir - Absolute path to the package directory
+ * @returns The dependency names declared by the package
+ */
+function readDependencies(packageDir: string): string[] {
+  const pkgJsonPath = vxPath.packageJson(path.basename(packageDir));
+  const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+  return Object.keys(pkgJson.dependencies ?? {});
 }
 
 /**
@@ -522,6 +546,34 @@ function normalizeExport({
   }
 
   const { types: _, ...rest } = exportEntry;
+  return applyTypesToExport(rest, typesPath);
+}
+
+function conditionTarget(target: ConditionalTarget | undefined) {
+  return typeof target === 'string' ? target : target?.default;
+}
+
+function applyTypesToExport(
+  rest: Omit<ExportsEntry, 'types'>,
+  typesPath: string,
+): ExportsEntry {
+  const importPath = conditionTarget(rest.import);
+  const requirePath = conditionTarget(rest.require);
+
+  if (typesPath.endsWith('.d.cts') && importPath && requirePath) {
+    return {
+      ...rest,
+      import: {
+        types: typesPath.replace(/\.d\.cts$/, '.d.mts'),
+        default: importPath,
+      },
+      require: {
+        types: typesPath,
+        default: requirePath,
+      },
+    };
+  }
+
   return { types: typesPath, ...rest };
 }
 
@@ -633,10 +685,14 @@ async function generateExportPolyfills(
     const packageJsonContent = {
       exports: {
         '.': {
-          default: `../${dir.DIST}/${dir.EXPORTS}/${exportName}.mjs`,
-          import: `../${dir.DIST}/${dir.EXPORTS}/${exportName}.mjs`,
-          require: `../${dir.DIST}/${dir.EXPORTS}/${exportName}.cjs`,
-          types: `../${dir.TYPES}/${dir.EXPORTS}/${exportName}.d.mts`,
+          import: {
+            types: `../${dir.TYPES}/${dir.EXPORTS}/${exportName}.d.mts`,
+            default: `../${dir.DIST}/${dir.EXPORTS}/${exportName}.mjs`,
+          },
+          require: {
+            types: `../${dir.TYPES}/${dir.EXPORTS}/${exportName}.d.cts`,
+            default: `../${dir.DIST}/${dir.EXPORTS}/${exportName}.cjs`,
+          },
         },
       },
       main: `../${dir.DIST}/${dir.EXPORTS}/${exportName}.cjs`,

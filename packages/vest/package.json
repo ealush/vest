@@ -54,99 +54,189 @@
   },
   "exports": {
     "./exports/classnames": {
-      "types": "./types/exports/classnames.d.cts",
-      "require": "./dist/exports/classnames.cjs",
-      "import": "./dist/exports/classnames.mjs"
+      "require": {
+        "types": "./types/exports/classnames.d.cts",
+        "default": "./dist/exports/classnames.cjs"
+      },
+      "import": {
+        "types": "./types/exports/classnames.d.mts",
+        "default": "./dist/exports/classnames.mjs"
+      }
     },
     "./exports/date": {
-      "types": "./types/exports/date.d.cts",
-      "require": "./dist/exports/date.cjs",
-      "import": "./dist/exports/date.mjs"
+      "require": {
+        "types": "./types/exports/date.d.cts",
+        "default": "./dist/exports/date.cjs"
+      },
+      "import": {
+        "types": "./types/exports/date.d.mts",
+        "default": "./dist/exports/date.mjs"
+      }
     },
     "./exports/debounce": {
-      "types": "./types/exports/debounce.d.cts",
-      "require": "./dist/exports/debounce.cjs",
-      "import": "./dist/exports/debounce.mjs"
+      "require": {
+        "types": "./types/exports/debounce.d.cts",
+        "default": "./dist/exports/debounce.cjs"
+      },
+      "import": {
+        "types": "./types/exports/debounce.d.mts",
+        "default": "./dist/exports/debounce.mjs"
+      }
     },
     "./exports/email": {
-      "types": "./types/exports/email.d.cts",
-      "require": "./dist/exports/email.cjs",
-      "import": "./dist/exports/email.mjs"
+      "require": {
+        "types": "./types/exports/email.d.cts",
+        "default": "./dist/exports/email.cjs"
+      },
+      "import": {
+        "types": "./types/exports/email.d.mts",
+        "default": "./dist/exports/email.mjs"
+      }
     },
     "./exports/isURL": {
-      "types": "./types/exports/isURL.d.cts",
-      "require": "./dist/exports/isURL.cjs",
-      "import": "./dist/exports/isURL.mjs"
+      "require": {
+        "types": "./types/exports/isURL.d.cts",
+        "default": "./dist/exports/isURL.cjs"
+      },
+      "import": {
+        "types": "./types/exports/isURL.d.mts",
+        "default": "./dist/exports/isURL.mjs"
+      }
     },
     "./exports/memo": {
-      "types": "./types/exports/memo.d.cts",
-      "require": "./dist/exports/memo.cjs",
-      "import": "./dist/exports/memo.mjs"
+      "require": {
+        "types": "./types/exports/memo.d.cts",
+        "default": "./dist/exports/memo.cjs"
+      },
+      "import": {
+        "types": "./types/exports/memo.d.mts",
+        "default": "./dist/exports/memo.mjs"
+      }
     },
     "./exports/parser": {
-      "types": "./types/exports/parser.d.cts",
-      "require": "./dist/exports/parser.cjs",
-      "import": "./dist/exports/parser.mjs"
+      "require": {
+        "types": "./types/exports/parser.d.cts",
+        "default": "./dist/exports/parser.cjs"
+      },
+      "import": {
+        "types": "./types/exports/parser.d.mts",
+        "default": "./dist/exports/parser.mjs"
+      }
     },
     "./exports/SuiteSerializer": {
-      "types": "./types/exports/SuiteSerializer.d.cts",
-      "require": "./dist/exports/SuiteSerializer.cjs",
-      "import": "./dist/exports/SuiteSerializer.mjs"
+      "require": {
+        "types": "./types/exports/SuiteSerializer.d.cts",
+        "default": "./dist/exports/SuiteSerializer.cjs"
+      },
+      "import": {
+        "types": "./types/exports/SuiteSerializer.d.mts",
+        "default": "./dist/exports/SuiteSerializer.mjs"
+      }
     },
     "./vest": {
-      "types": "./types/vest.d.cts",
-      "require": "./dist/vest.cjs",
-      "import": "./dist/vest.mjs"
+      "require": {
+        "types": "./types/vest.d.cts",
+        "default": "./dist/vest.cjs"
+      },
+      "import": {
+        "types": "./types/vest.d.mts",
+        "default": "./dist/vest.mjs"
+      }
     },
     "./*": {
       "types": "./types/vest.d.cts",
       "default": "./*"
     },
     ".": {
-      "types": "./types/vest.d.cts",
-      "require": "./dist/vest.cjs",
-      "import": "./dist/vest.mjs"
+      "require": {
+        "types": "./types/vest.d.cts",
+        "default": "./dist/vest.cjs"
+      },
+      "import": {
+        "types": "./types/vest.d.mts",
+        "default": "./dist/vest.mjs"
+      }
     },
     "./package.json": "./package.json",
     "./classnames": {
-      "types": "./types/exports/classnames.d.cts",
-      "require": "./dist/exports/classnames.cjs",
-      "import": "./dist/exports/classnames.mjs"
+      "require": {
+        "types": "./types/exports/classnames.d.cts",
+        "default": "./dist/exports/classnames.cjs"
+      },
+      "import": {
+        "types": "./types/exports/classnames.d.mts",
+        "default": "./dist/exports/classnames.mjs"
+      }
     },
     "./date": {
-      "types": "./types/exports/date.d.cts",
-      "require": "./dist/exports/date.cjs",
-      "import": "./dist/exports/date.mjs"
+      "require": {
+        "types": "./types/exports/date.d.cts",
+        "default": "./dist/exports/date.cjs"
+      },
+      "import": {
+        "types": "./types/exports/date.d.mts",
+        "default": "./dist/exports/date.mjs"
+      }
     },
     "./debounce": {
-      "types": "./types/exports/debounce.d.cts",
-      "require": "./dist/exports/debounce.cjs",
-      "import": "./dist/exports/debounce.mjs"
+      "require": {
+        "types": "./types/exports/debounce.d.cts",
+        "default": "./dist/exports/debounce.cjs"
+      },
+      "import": {
+        "types": "./types/exports/debounce.d.mts",
+        "default": "./dist/exports/debounce.mjs"
+      }
     },
     "./email": {
-      "types": "./types/exports/email.d.cts",
-      "require": "./dist/exports/email.cjs",
-      "import": "./dist/exports/email.mjs"
+      "require": {
+        "types": "./types/exports/email.d.cts",
+        "default": "./dist/exports/email.cjs"
+      },
+      "import": {
+        "types": "./types/exports/email.d.mts",
+        "default": "./dist/exports/email.mjs"
+      }
     },
     "./isURL": {
-      "types": "./types/exports/isURL.d.cts",
-      "require": "./dist/exports/isURL.cjs",
-      "import": "./dist/exports/isURL.mjs"
+      "require": {
+        "types": "./types/exports/isURL.d.cts",
+        "default": "./dist/exports/isURL.cjs"
+      },
+      "import": {
+        "types": "./types/exports/isURL.d.mts",
+        "default": "./dist/exports/isURL.mjs"
+      }
     },
     "./memo": {
-      "types": "./types/exports/memo.d.cts",
-      "require": "./dist/exports/memo.cjs",
-      "import": "./dist/exports/memo.mjs"
+      "require": {
+        "types": "./types/exports/memo.d.cts",
+        "default": "./dist/exports/memo.cjs"
+      },
+      "import": {
+        "types": "./types/exports/memo.d.mts",
+        "default": "./dist/exports/memo.mjs"
+      }
     },
     "./parser": {
-      "types": "./types/exports/parser.d.cts",
-      "require": "./dist/exports/parser.cjs",
-      "import": "./dist/exports/parser.mjs"
+      "require": {
+        "types": "./types/exports/parser.d.cts",
+        "default": "./dist/exports/parser.cjs"
+      },
+      "import": {
+        "types": "./types/exports/parser.d.mts",
+        "default": "./dist/exports/parser.mjs"
+      }
     },
     "./SuiteSerializer": {
-      "types": "./types/exports/SuiteSerializer.d.cts",
-      "require": "./dist/exports/SuiteSerializer.cjs",
-      "import": "./dist/exports/SuiteSerializer.mjs"
+      "require": {
+        "types": "./types/exports/SuiteSerializer.d.cts",
+        "default": "./dist/exports/SuiteSerializer.cjs"
+      },
+      "import": {
+        "types": "./types/exports/SuiteSerializer.d.mts",
+        "default": "./dist/exports/SuiteSerializer.mjs"
+      }
     },
     "./vest.d.ts": "./types/vest.d.ts",
     "./types/*": "./types/*",

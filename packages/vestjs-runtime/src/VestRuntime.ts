@@ -34,6 +34,8 @@ type CTXType = StateRefType & {
   runtimeNode: Nullable<TIsolate>;
   runtimeRoot: Nullable<TIsolate>;
   stateRef: StateRefType;
+  // The other runtime's context this one was entered from.
+  caller: Nullable<CTXType>;
 };
 
 /**
@@ -49,20 +51,29 @@ export type StateRefType = {
 };
 
 const PersistedContext = createCascade<CTXType>((stateRef, parentContext) => {
-  if (parentContext) {
+  // Nested calls keep the current context: partial overrides, and calls
+  // for the same runtime. Another runtime's state (a different suite, or
+  // runStatic's own suite) gets a fresh context, so it never runs on the
+  // caller's state.
+  if (parentContext && !isOtherRuntime(stateRef, parentContext)) {
     return null;
   }
 
+  // A runtime called back from the one it is running (A -> B -> A) continues
+  // where it is, exactly as when it calls itself. A fresh context would start
+  // a second root, and the first would lose the second one's pending tests.
+  // The caller is kept either way: it is still running too, and may be called
+  // back as well (A -> B -> A -> B).
+  const caller = parentContext ?? null;
+  return { ...(findRunning(stateRef, caller) ?? newContext(stateRef)), caller };
+});
+
+function newContext(stateRef: Partial<CTXType>): CTXType {
   invariant(stateRef.historyRoot);
 
   const ref = stateRef as StateRefType;
 
   const [historyRootNode] = ref.historyRoot();
-
-  // Clear the implicit-only registry from any previous run.
-  // The Set lives on stateRef (persisted across runs), so stale
-  // entries would cause hasImplicitOnly() false positives.
-  ref.implicitOnlyNodes.clear();
 
   const ctxRef = {} as CTXType;
 
@@ -74,7 +85,22 @@ const PersistedContext = createCascade<CTXType>((stateRef, parentContext) => {
   });
 
   return ctxRef;
-});
+}
+
+function findRunning(
+  stateRef: Partial<CTXType>,
+  caller: Nullable<CTXType>,
+): Nullable<CTXType> {
+  let current = caller;
+  while (current && current.stateRef !== stateRef) {
+    current = current.caller;
+  }
+  return current;
+}
+
+function isOtherRuntime(value: Partial<CTXType>, parent: CTXType): boolean {
+  return 'historyRoot' in value && value !== parent.stateRef;
+}
 
 /**
  * Runs a function within the Vest runtime context.
@@ -173,10 +199,10 @@ export function persist<T extends (...args: any[]) => any>(cb: T): T {
   // the run's history tree, and through its results every earlier run's tree.
   const { stateRef } = PersistedContext.useX();
 
-  return ((...args: Parameters<T>): ReturnType<T> => {
-    const current = PersistedContext.use()?.stateRef ?? stateRef;
-    return PersistedContext.run(current, () => cb(...args));
-  }) as T;
+  // The callback always runs on the runtime that created it. Called from
+  // within that runtime, it keeps the current context.
+  return ((...args: Parameters<T>): ReturnType<T> =>
+    PersistedContext.run(stateRef, () => cb(...args))) as T;
 }
 /**
  * Retrieves the current runtime context.
@@ -286,6 +312,16 @@ export function useIsolate() {
 export function useCurrentCursor() {
   const isolate = useIsolate();
   return isolate ? IsolateInspector.cursor(isolate) : 0;
+}
+
+/**
+ * Clears the implicit-only registry when a run starts.
+ * The Set lives on stateRef (persisted across runs), so stale entries would
+ * cause hasImplicitOnly() false positives. Entering a runtime only to read
+ * its state, such as another suite calling get(), must not clear it.
+ */
+export function useClearImplicitOnly(): void {
+  useX().stateRef.implicitOnlyNodes.clear();
 }
 
 /**

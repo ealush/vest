@@ -169,11 +169,13 @@ export function useReconciler() {
  * while still having access to the correct runtime context.
  */
 export function persist<T extends (...args: any[]) => any>(cb: T): T {
-  const prev = PersistedContext.useX();
+  // Only the state reference is kept: capturing the whole context would keep
+  // the run's history tree, and through its results every earlier run's tree.
+  const { stateRef } = PersistedContext.useX();
 
   return ((...args: Parameters<T>): ReturnType<T> => {
-    const ctxToUse = PersistedContext.use() ?? prev;
-    return PersistedContext.run(ctxToUse.stateRef, () => cb(...args));
+    const current = PersistedContext.use()?.stateRef ?? stateRef;
+    return PersistedContext.run(current, () => cb(...args));
   }) as T;
 }
 /**

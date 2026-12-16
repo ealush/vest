@@ -3226,28 +3226,17 @@
       "label": "suite untouched",
       "errorCount": 0,
       "warnCount": 0,
-      "testCount": 1,
+      "testCount": 0,
       "pendingCount": 0,
       "errors": [],
       "warnings": [],
       "groups": {},
-      "tests": {
-        "a": {
-          "errorCount": 0,
-          "warnCount": 0,
-          "testCount": 1,
-          "pendingCount": 0,
-          "errors": [],
-          "warnings": [],
-          "valid": true
-        }
-      },
-      "valid": true,
-      "value": {
-        "a": "ok"
-      },
-      "isValid": true,
-      "isPending": false
+      "tests": {},
+      "valid": false,
+      "issues": [],
+      "isValid": false,
+      "isPending": false,
+      "value": "<undefined>"
     }
   ]
 }

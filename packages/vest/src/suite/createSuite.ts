@@ -12,6 +12,7 @@ import {
 } from '../suiteResult/SuiteResultTypes';
 
 import { Suite, SuiteCallbackWithSchema } from './SuiteTypes';
+import type { RunPlanner } from './runPlanner';
 import {
   useBindSuiteLifecycle,
   useCreateSuiteMethods,
@@ -75,6 +76,8 @@ function createSuite<
 
 /** Options of suites that Vest's own entry points create. */
 export type SuiteOptions = {
+  /** The relationship planner of `vest/relationships`. */
+  planner?: RunPlanner;
   /** Strict schema validity (see useIsStrictSchemaSuite). */
   strict?: boolean;
 };

@@ -28,14 +28,31 @@ export type Suite<
   G extends TGroupName,
   T extends CB = CB,
   S extends TSchema = undefined,
-> = SuiteMethods<F, G, T, S> &
+> = SuiteMethods<F, G, T, S, false> &
   StandardSchemaV1<InferSchemaData<S>, InferSchemaOutput<S>>;
+
+/** A suite from `create` in `vest/relationships`: it adds `changed()`. */
+export type RelationshipSuite<
+  F extends TFieldName,
+  G extends TGroupName,
+  T extends CB = CB,
+  S extends TSchema = undefined,
+> = SuiteMethods<F, G, T, S, true> &
+  StandardSchemaV1<InferSchemaData<S>, InferSchemaOutput<S>>;
+
+export type SuiteRuntimeModifiers<
+  F extends TFieldName,
+  G extends TGroupName,
+> = SuiteModifiers<F, G> & {
+  changed?: string | readonly string[];
+};
 
 type SuiteMethods<
   F extends TFieldName,
   G extends TGroupName,
   T extends CB,
   S extends TSchema,
+  C extends boolean,
 > = {
   dump: CB<TIsolateSuite>;
 
@@ -60,20 +77,21 @@ type SuiteMethods<
       : [data: InferSchemaData<S>, ...args: any[]]
   ) => SuiteResult<F, G, S>;
   subscribe: Subscribe;
-} & AfterMethods<F, G, T, S> &
+} & AfterMethods<F, G, T, S, C> &
   TTypedMethods<F, G> &
   SuiteSelectors<F, G>;
 
-type FocusedMethods<
+export type FocusedMethods<
   F extends TFieldName,
   G extends TGroupName,
   T extends CB,
   S extends TSchema,
+  C extends boolean = false,
 > = {
-  afterEach: CB<FocusedMethods<F, G, T, S>, [callback: CB]>;
-  afterField: CB<FocusedMethods<F, G, T, S>, [fieldName: F, callback: CB]>;
-  focus: CB<FocusedMethods<F, G, T, S>, [config: SuiteModifiers<F, G>]>;
-  only: CB<FocusedMethods<F, G, T, S>, [onlyField: FieldExclusion<F>]>;
+  afterEach: CB<FocusedMethods<F, G, T, S, C>, [callback: CB]>;
+  afterField: CB<FocusedMethods<F, G, T, S, C>, [fieldName: F, callback: CB]>;
+  focus: CB<FocusedMethods<F, G, T, S, C>, [config: SuiteModifiers<F, G>]>;
+  only: CB<FocusedMethods<F, G, T, S, C>, [onlyField: FieldExclusion<F>]>;
   // run is included but runStatic is intentionally omitted: runStatic is stateless
   // and does not carry focus modifiers, so it is not part of the focused API surface.
   run: (
@@ -81,24 +99,50 @@ type FocusedMethods<
       ? Parameters<T>
       : [data: Partial<InferSchemaData<S>>, ...args: any[]]
   ) => SuiteResult<F, G, S>;
-};
+} & ChangedMember<F, G, T, S, C>;
 
-type AfterMethods<
+export type AfterMethods<
   F extends TFieldName,
   G extends TGroupName,
   T extends CB,
   S extends TSchema,
+  C extends boolean = false,
 > = {
-  afterEach: CB<AfterMethods<F, G, T, S>, [callback: CB]>;
-  afterField: CB<AfterMethods<F, G, T, S>, [fieldName: F, callback: CB]>;
-  focus: CB<FocusedMethods<F, G, T, S>, [config: SuiteModifiers<F, G>]>;
-  only: CB<FocusedMethods<F, G, T, S>, [onlyField: FieldExclusion<F>]>;
+  afterEach: CB<AfterMethods<F, G, T, S, C>, [callback: CB]>;
+  afterField: CB<AfterMethods<F, G, T, S, C>, [fieldName: F, callback: CB]>;
+  focus: CB<FocusedMethods<F, G, T, S, C>, [config: SuiteModifiers<F, G>]>;
+  only: CB<FocusedMethods<F, G, T, S, C>, [onlyField: FieldExclusion<F>]>;
   run: (
     ...args: S extends undefined
       ? Parameters<T>
       : [data: InferSchemaData<S>, ...args: any[]]
   ) => SuiteResult<F, G, S>;
-};
+} & ChangedMember<F, G, T, S, C>;
+
+type ChangedMember<
+  F extends TFieldName,
+  G extends TGroupName,
+  T extends CB,
+  S extends TSchema,
+  C extends boolean,
+> = C extends true ? { changed: ChangedMethod<F, G, T, S> } : unknown;
+
+/**
+ * Runs the tests of the changed fields and of the fields that depend on
+ * them, and validates those paths with the values they depend on. Any name
+ * is accepted: a changed name always runs, schema field or not.
+ */
+export type ChangedMethod<
+  F extends TFieldName,
+  G extends TGroupName,
+  T extends CB,
+  S extends TSchema,
+> = (
+  fields?: ChangedFieldName<F> | readonly ChangedFieldName<F>[],
+) => FocusedMethods<F, G, T, S, true>;
+
+// The suite's field names are suggested; nested paths are accepted too.
+type ChangedFieldName<F extends TFieldName> = F | (string & {});
 
 /**
  * Modifiers that control which fields and groups are included or excluded

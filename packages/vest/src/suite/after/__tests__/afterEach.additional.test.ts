@@ -1,5 +1,4 @@
-import { describe, it, expect, vi, test } from 'vitest';
-import wait from 'wait';
+import { describe, it, expect, vi, test, onTestFinished } from 'vitest';
 
 import { dummyTest } from '../../../testUtils/testDummy';
 
@@ -104,6 +103,10 @@ describe('afterEach - additional test coverage', () => {
 
   describe('afterEach with async tests and multiple callbacks', () => {
     it('should call all callbacks after each async test completes', async () => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       const callback1 = vi.fn();
       const callback2 = vi.fn();
 
@@ -119,12 +122,12 @@ describe('afterEach - additional test coverage', () => {
       expect(callback2).toHaveBeenCalledTimes(1);
 
       // After first async test
-      await wait(15);
+      await vi.advanceTimersByTimeAsync(10);
       expect(callback1).toHaveBeenCalledTimes(2);
       expect(callback2).toHaveBeenCalledTimes(2);
 
       // After second async test
-      await wait(15);
+      await vi.advanceTimersByTimeAsync(10);
       expect(callback1).toHaveBeenCalledTimes(3);
       expect(callback2).toHaveBeenCalledTimes(3);
 

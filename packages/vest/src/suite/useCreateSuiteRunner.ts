@@ -4,6 +4,7 @@ import {
   asArray,
   CB,
   freezeAssign,
+  hasOwnProperty,
   isArray,
   isFunction,
   isObject,
@@ -11,7 +12,7 @@ import {
   withResolvers,
 } from 'vest-utils';
 
-import { useIsStrictSchemaSuite } from '../core/Runtime';
+import { useIsStrictSchemaSuite, useRunPlanner } from '../core/Runtime';
 import { useEmit } from '../core/VestBus/VestBus';
 
 import { SuiteContext } from '../core/context/SuiteContext';
@@ -26,20 +27,23 @@ import {
   InferSchemaData,
   TSchema,
   InferSchemaOutput,
+  ParseCoverage,
   RunMode,
 } from '../suiteResult/SuiteResultTypes';
-import {
-  ROOT_SCHEMA_FIELD,
-  useSchemaIsolate,
-} from '../suiteResult/schemaIsolate';
+import { useSchemaIsolate } from '../suiteResult/schemaIsolate';
 import {
   useCreateSuiteResult,
   useSetRunData,
 } from '../suiteResult/suiteResult';
 
-import { SuiteModifiers, SuiteCallbackWithSchema } from './SuiteTypes';
+import {
+  SuiteModifiers,
+  SuiteCallbackWithSchema,
+  SuiteRuntimeModifiers,
+} from './SuiteTypes';
 import {
   RetainedSchemaFailure,
+  schemaFieldName,
   schemaFocusOf,
   useRetainedSchemaFailures,
 } from './retainedSchemaFailures';
@@ -53,13 +57,12 @@ import {
   keptValuesOf,
   nextKeptValues,
 } from './keptSchemaValues';
+import type { RelationshipPlan, SchemaRunResult } from './runPlanner';
 
-type SchemaRunResult = {
-  readonly message?: string;
-  readonly pass: boolean;
-  readonly path?: readonly string[];
-  readonly type?: unknown;
-};
+export type { SchemaRunResult };
+
+// An empty changed selection runs no user test; an empty only() runs them all.
+const NO_FIELD = '\0vest.changed.none';
 
 /**
  * Pending runs per suite, keyed by (suite callback, suite state).
@@ -130,11 +133,12 @@ export function useCreateSuiteRunner<
   S extends TSchema = undefined,
 >(
   suiteCallback: SuiteCallbackWithSchema<S, T>,
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
   schema?: S,
 ) {
   const transformedModifiers = useTransformedModifiers<F, G>(modifiers);
 
+  // eslint-disable-next-line complexity
   return function runSuite(
     ...args: S extends undefined
       ? Parameters<T>
@@ -157,49 +161,77 @@ export function useCreateSuiteRunner<
     };
 
     const schemaInput = args[0];
+    // A vest/relationships suite plans each run; its hooks replace focus's
+    // defaults below.
+    const plan = useRunPlanner()?.(schema, schemaInput, transformedModifiers);
+    const focus = schemaFocusOf(transformedModifiers, isN4sSchema(schema));
     // Schema failures outside this run's focus keep their previous verdict,
     // like user tests that focus leaves out. Read before the new root exists.
-    const schemaFocus = schemaFocusOf(
-      transformedModifiers,
-      isN4sSchema(schema),
-    );
-    const [schemaRunResult, coverage] = runFocusedSchema(
-      schema,
-      schemaInput,
-      transformedModifiers,
-      schemaFocus,
-    );
-
-    const parsedDataChunk = getParsedDataChunk(schemaRunResult);
-
-    const parsedData = (
-      schema ? snapshotParsedData(parsedDataChunk) : undefined
-    ) as Partial<InferSchemaOutput<S>> | undefined;
-
+    const schemaFocus = plan ? plan.evaluated(focus) : focus;
     const retainedSchemaFailures = shouldRunSchema(schema)
       ? useRetainedSchemaFailures(schemaFocus)
       : [];
+    const parse = () =>
+      runFocusedSchema(schema, schemaInput, transformedModifiers, schemaFocus);
+    const [schemaRunResult, coverage] = plan
+      ? plan.results(
+          parse,
+          () => tryCompleteParse(schema, schemaInput),
+          retainedSchemaFailures.length > 0,
+        )
+      : parse();
     const { state: schemaState, value: schemaValue } = useSchemaState({
       coverage,
       input: schemaInput,
       modifiers: transformedModifiers,
+      plan,
       schema,
       schemaFocus,
       schemaRunResult,
     });
-    const parseCoverage = schemaState.schemaCompletePassed
-      ? 'complete'
-      : 'partial';
+    // Without a passing complete parse, a planned suite gives its tests the
+    // values its checks parsed.
+    // Built only when used: a complete pass gives the whole parsed output.
+    const planned =
+      coverage === 'complete' && isPassing(schemaRunResult)
+        ? undefined
+        : plan?.data?.();
+    const parsedData = (
+      schema
+        ? snapshotParsedData(
+            planned ? planned.parsed : getParsedDataChunk(schemaRunResult),
+          )
+        : undefined
+    ) as Partial<InferSchemaOutput<S>> | undefined;
 
-    const callbackInput = getCallbackInput(schemaRunResult, schemaInput);
+    const callbackInput = planned
+      ? planned.input
+      : getCallbackInput(schemaRunResult, schemaInput);
     const callbackArgs = [callbackInput, ...args.slice(1)] as Parameters<T>;
     const runData = callbackInput;
+    const mode = plan?.changed ? 'changed' : runMode(transformedModifiers);
+    const runModifiers = plan?.only
+      ? { ...transformedModifiers, only: plan.only as F[] }
+      : transformedModifiers;
+
+    const run = {
+      blocked: Object.freeze([...(plan?.blocked ?? [])]),
+      changed: Object.freeze([...(plan?.changed ?? [])]),
+      data: { raw: runData, parsed: parsedData },
+      focus: snapshotFocus(runModifiers),
+      mode,
+      parseCoverage: (!schema || schemaState.schemaCompletePassed
+        ? 'complete'
+        : 'partial') as ParseCoverage,
+      time: runTime,
+    };
 
     const suiteResult = SuiteContext.run(
       {
-        suiteParams: callbackArgs,
+        blocked: plan?.blocked,
+        modifiers: runModifiers,
         schema,
-        modifiers: transformedModifiers,
+        suiteParams: callbackArgs,
       },
       () => {
         useEmit('SUITE_RUN_STARTED');
@@ -217,17 +249,13 @@ export function useCreateSuiteRunner<
         return IsolateSuite(
           useRunSuiteCallback<F, T, S, G>({
             args: callbackArgs,
-            modifiers: transformedModifiers,
+            changed: !!plan?.changed,
+            modifiers: runModifiers,
+            reportOutsideFocus: !!plan && mode !== 'full',
             retainedSchemaFailures,
             runData: {
               output: schema ? schemaValue : callbackInput,
-              run: {
-                data: { raw: runData, parsed: parsedData },
-                focus: snapshotFocus(transformedModifiers),
-                mode: runMode(transformedModifiers),
-                parseCoverage: schema ? parseCoverage : 'complete',
-                time: runTime,
-              },
+              run,
               schema,
             },
             schema,
@@ -280,6 +308,7 @@ type SchemaStateOptions = {
   coverage: 'complete' | 'focused';
   input: unknown;
   modifiers: { only?: unknown; skip?: unknown };
+  plan: RelationshipPlan | undefined;
   schema: unknown;
   schemaFocus: ReturnType<typeof schemaFocusOf>;
   schemaRunResult: SchemaRunResult[] | undefined;
@@ -293,13 +322,9 @@ function useSchemaState(options: SchemaStateOptions): {
   const previous = usePreviousSchemaData();
   const passing = isPassing(options.schemaRunResult);
   const complete = passing && options.coverage === 'complete';
-  const remaining = remainingWithdrawals(
-    previous.withdrawnSchemaFields as string[] | undefined,
-    complete ? null : options.schemaFocus,
-    passing,
-  );
-  const fields = schemaFieldsOf(options.schema, options.input);
+  const fields = schemaFieldsOf(options);
   const kept = keptAfterRun(previous, options, fields);
+  const remaining = complete ? [] : remainingWithdrawals(previous, kept);
   const output = schemaOutputOf(options, {
     complete,
     fields,
@@ -346,12 +371,24 @@ function keptAfterRun(
   fields: string[],
 ) {
   const complete = options.coverage === 'complete';
-  return nextKeptValues(
+  const { plan } = options;
+  const kept = nextKeptValues(
     keptValuesOf(previous),
     complete,
-    complete ? fields : parsedKeysOf(fields, options.modifiers),
+    keysParsedBy(complete, plan, fields, options.modifiers),
     { input: options.input, results: options.schemaRunResult },
   );
+  return plan && !complete ? plan.kept(kept) : kept;
+}
+
+function keysParsedBy(
+  complete: boolean,
+  plan: RelationshipPlan | undefined,
+  fields: string[],
+  modifiers: { only?: unknown; skip?: unknown },
+): string[] {
+  if (complete) return fields;
+  return plan?.changed ? [] : parsedKeysOf(fields, modifiers);
 }
 
 /**
@@ -429,7 +466,7 @@ function runFocusedSchema(
   return [runSchemaWithParse(schema, data, modifiers), 'focused'];
 }
 
-function tryCompleteParse(
+export function tryCompleteParse(
   schema: unknown,
   data: unknown,
 ): SchemaRunResult[] | null {
@@ -446,14 +483,13 @@ function isPassing(
   return !!results?.every(result => result.pass);
 }
 
+// A withdrawn field is back once a run validates it and keeps its value.
 function remainingWithdrawals(
-  fields: string[] = [],
-  schemaFocus: ReturnType<typeof schemaFocusOf>,
-  passing: boolean,
+  previous: Record<string, unknown>,
+  kept: object,
 ): string[] {
-  return fields.filter(
-    field => (schemaFocus && !schemaFocus(field)) || !passing,
-  );
+  const withdrawn = (previous.withdrawnSchemaFields as string[]) ?? [];
+  return withdrawn.filter(field => !hasOwnProperty(kept, field));
 }
 
 /**
@@ -462,10 +498,15 @@ function remainingWithdrawals(
  * their output is never assembled from kept values: only a passing complete
  * parse establishes it.
  */
-function schemaFieldsOf(schema: unknown, input: unknown): string[] {
+function schemaFieldsOf({ input, plan, schema }: SchemaStateOptions): string[] {
+  if (plan?.fields) return plan.fields;
   const { __schema } = schema as { __schema?: unknown };
   if (isObject(__schema)) return Object.keys(__schema);
-  return isObject(input) && !Array.isArray(input) ? Object.keys(input) : [];
+  return plainObjectKeys(input);
+}
+
+function plainObjectKeys(value: unknown): string[] {
+  return isObject(value) && !Array.isArray(value) ? Object.keys(value) : [];
 }
 
 /**
@@ -478,8 +519,13 @@ function getParsedDataChunk(
     return {};
   }
 
-  const [firstResult] = schemaRunResult;
-  return firstResult?.type ?? {};
+  return parsedOutput(schemaRunResult, {});
+}
+
+// A parse may pass with null or undefined; only a missing result falls back.
+function parsedOutput(results: SchemaRunResult[], fallback: unknown): unknown {
+  const [first] = results;
+  return first && hasOwnProperty(first, 'type') ? first.type : fallback;
 }
 
 /**
@@ -507,8 +553,7 @@ function getCallbackInput(
     return fallback;
   }
 
-  const [firstResult] = schemaRunResult;
-  return firstResult?.type ?? fallback;
+  return parsedOutput(schemaRunResult, fallback);
 }
 
 /**
@@ -522,7 +567,9 @@ function useRunSuiteCallback<
   D = unknown,
 >(params: {
   args: any[];
+  changed: boolean;
   modifiers: ReturnType<typeof useTransformedModifiers<F, G>>;
+  reportOutsideFocus: boolean;
   retainedSchemaFailures: RetainedSchemaFailure[];
   runData: Parameters<typeof useSetRunData>[0];
   schema: S | undefined;
@@ -533,7 +580,9 @@ function useRunSuiteCallback<
 }) {
   const {
     args,
+    changed,
     modifiers,
+    reportOutsideFocus,
     retainedSchemaFailures,
     runData,
     schema,
@@ -546,12 +595,24 @@ function useRunSuiteCallback<
   return () => {
     // Focused modifiers are applied before user callback so every test in this run
     // observes the same focus context.
-    only(modifiers.only);
+    const changedFocus = only(
+      changed && !asArray(modifiers.only).length ? NO_FIELD : modifiers.only,
+    );
     skip(modifiers.skip);
-    (suiteCallback as CB)(...args);
+    if (changed) {
+      // The changed selection is a default: only()/skip() in the callback win.
+      SuiteContext.run({ changedFocus }, () => (suiteCallback as CB)(...args));
+    } else {
+      (suiteCallback as CB)(...args);
+    }
 
     IsolateReorderable(
-      runSchemaValidation(schema, schemaRunResult, retainedSchemaFailures),
+      runSchemaValidation(
+        schema,
+        schemaRunResult,
+        retainedSchemaFailures,
+        reportOutsideFocus,
+      ),
       undefined,
       {
         ...schemaState,
@@ -569,7 +630,7 @@ function useRunSuiteCallback<
  * Normalizes user-provided modifiers into deterministic sets for O(1) membership checks.
  */
 function useTransformedModifiers<F extends TFieldName, G extends TGroupName>(
-  modifiers: SuiteModifiers<F, G>,
+  modifiers: SuiteRuntimeModifiers<F, G>,
 ) {
   return {
     ...modifiers,
@@ -622,12 +683,23 @@ function runSchemaValidation<S extends TSchema = undefined>(
   schema: S | undefined,
   schemaRunResult?: SchemaRunResult[],
   retainedSchemaFailures: RetainedSchemaFailure[] = [],
+  reportOutsideFocus = false,
 ) {
   // eslint-disable-next-line complexity
   return () => {
     if (!shouldRunSchema(schema) || !schemaRunResult) {
       return;
     }
+
+    // A planned run reports failures of values outside its test focus (the
+    // values its fields depend on) without running their user tests. Every
+    // failure of the run is named, so focus leaves none of them out.
+    const reported = reportOutsideFocus
+      ? schemaRunResult.flatMap(result =>
+          result.pass ? [] : [schemaFieldName(result.path)],
+        )
+      : [];
+    if (reported.length) only(reported);
 
     for (let i = 0; i < schemaRunResult.length; i++) {
       const error = schemaRunResult[i];
@@ -650,8 +722,11 @@ function emitSchemaFailure(
   { path, message }: { path?: readonly string[]; message?: string },
   key: string,
 ) {
-  const fieldName = path?.length ? path.join('.') : ROOT_SCHEMA_FIELD;
-  const schemaTest = test(fieldName, message, () => false, key);
+  // Blocking skips user tests only: a schema failure is the reason a
+  // dependent is blocked, so it stays visible even on a blocked field.
+  const schemaTest = SuiteContext.run({ blocked: undefined }, () =>
+    test(schemaFieldName(path), message, () => false, key),
+  );
   (schemaTest.data as { schemaPath?: readonly string[] }).schemaPath = path;
 }
 
@@ -683,7 +758,7 @@ function tryParseSchema(
  * 2) if parse succeeds, treat it as the authoritative validation output
  * 3) on expected parse validation failures, fallback to run(raw)
  */
-function runSchemaWithParse(
+export function runSchemaWithParse(
   schema: any,
   data: unknown,
   modifiers: { only?: unknown; skip?: unknown },

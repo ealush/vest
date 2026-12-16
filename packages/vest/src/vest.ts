@@ -13,11 +13,18 @@ import { each } from './isolates/each';
 import { group } from './isolates/group';
 import { omitWhen } from './isolates/omitWhen';
 import { skipWhen } from './isolates/skipWhen';
-import type { Suite } from './suite/SuiteTypes';
+import type {
+  AfterMethods,
+  ChangedMethod,
+  FocusedMethods,
+  RelationshipSuite,
+  Suite,
+} from './suite/SuiteTypes';
 import { createSuite } from './suite/createSuite';
 import type { SuiteConfig } from './suite/createSuite';
 import type { SuiteResult, SuiteSummary } from './suiteResult/SuiteResultTypes';
 import { suiteSelectors } from './suiteResult/selectors/suiteSelectors';
+import type { SuiteSelectors } from './suiteResult/selectors/suiteSelectors';
 
 export {
   createSuite as create,
@@ -40,3 +47,14 @@ export {
 };
 
 export type { SuiteResult, SuiteSummary, Suite, SuiteConfig };
+
+// The methods and selectors that suite chains and results are built from.
+// Exported so that declaration emit can name the inferred type of an exported
+// `suite.only(...)` or `suite.changed(...)` chain.
+export type {
+  AfterMethods,
+  ChangedMethod,
+  FocusedMethods,
+  RelationshipSuite,
+  SuiteSelectors,
+};

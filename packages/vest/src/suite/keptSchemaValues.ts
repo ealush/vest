@@ -55,11 +55,20 @@ export function nextKeptValues(
   keys: readonly string[],
   run: { input: unknown; results?: readonly { pass: boolean }[] },
 ): KeptValues {
-  if (!run.results) return previous;
+  if (parsedNothing(run.results, complete, keys)) return previous;
   const input = passingInput(run.results, run.input);
   const next: Record<string, unknown> = complete ? {} : { ...previous };
   for (const key of keys) setKept(next, previous, key, input);
   return sameKept(previous, next) ? previous : next;
+}
+
+// A run that parsed no field leaves the kept inputs as they were.
+function parsedNothing(
+  results: readonly unknown[] | undefined,
+  complete: boolean,
+  keys: readonly string[],
+): results is undefined {
+  return !results || !(complete || keys.length);
 }
 
 function setKept(

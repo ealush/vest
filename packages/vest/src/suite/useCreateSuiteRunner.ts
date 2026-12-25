@@ -25,14 +25,15 @@ import {
   InferSchemaData,
   TSchema,
   InferSchemaOutput,
+  RunMode,
 } from '../suiteResult/SuiteResultTypes';
 import {
   ROOT_SCHEMA_FIELD,
+  SCHEMA_OUTPUT,
   useSchemaIsolate,
 } from '../suiteResult/schemaIsolate';
 import {
   useCreateSuiteResult,
-  usePreviousRunData,
   useSetRunData,
 } from '../suiteResult/suiteResult';
 
@@ -146,9 +147,18 @@ export function useCreateSuiteRunner<
     };
 
     const schemaInput = args[0];
-    const schemaRunResult = shouldRunSchema(schema)
-      ? runSchemaWithParse(schema, schemaInput, transformedModifiers)
-      : undefined;
+    // Schema failures outside this run's focus keep their previous verdict,
+    // like user tests that focus leaves out. Read before the new root exists.
+    const schemaFocus = schemaFocusOf(
+      transformedModifiers,
+      isN4sSchema(schema),
+    );
+    const [schemaRunResult, coverage] = runFocusedSchema(
+      schema,
+      schemaInput,
+      transformedModifiers,
+      schemaFocus,
+    );
 
     const parsedDataChunk = getParsedDataChunk(schemaRunResult);
 
@@ -156,31 +166,23 @@ export function useCreateSuiteRunner<
       schema ? snapshotParsedData(parsedDataChunk) : undefined
     ) as Partial<InferSchemaOutput<S>> | undefined;
 
-    // Schema failures outside this run's focus keep their previous verdict,
-    // like user tests that focus leaves out. Read before the new root exists.
-    const schemaFocus = schemaFocusOf(
-      transformedModifiers,
-      isN4sSchema(schema),
-    );
     const retainedSchemaFailures = shouldRunSchema(schema)
       ? useRetainedSchemaFailures(schemaFocus)
       : [];
-    const schemaState = useSchemaState(
+    const { state: schemaState, value: schemaValue } = useSchemaState({
+      coverage,
+      input: schemaInput,
       schema,
-      schemaInput,
       schemaFocus,
       schemaRunResult,
-    );
+    });
+    const parseCoverage = schemaState.schemaCompletePassed
+      ? 'complete'
+      : 'partial';
 
-    const callbackInput = useResolveCallbackInput(
-      schemaInput,
-      schemaFocus,
-      schemaRunResult,
-      Boolean(schemaState.schemaCompletePassed),
-    );
+    const callbackInput = getCallbackInput(schemaRunResult, schemaInput);
     const callbackArgs = [callbackInput, ...args.slice(1)] as Parameters<T>;
     const runData = callbackInput;
-    const sourceInput = cloneShallowInput(schemaInput);
 
     const suiteResult = SuiteContext.run(
       {
@@ -207,14 +209,15 @@ export function useCreateSuiteRunner<
             modifiers: transformedModifiers,
             retainedSchemaFailures,
             runData: {
-              output: callbackInput,
+              output: schema ? schemaValue : callbackInput,
               run: {
                 data: { raw: runData, parsed: parsedData },
                 focus: snapshotFocus(transformedModifiers),
+                mode: runMode(transformedModifiers),
+                parseCoverage: schema ? parseCoverage : 'complete',
                 time: runTime,
               },
               schema,
-              sourceInput,
             },
             schema,
             schemaRunResult,
@@ -244,132 +247,104 @@ export function useCreateSuiteRunner<
   };
 }
 
-function cloneShallowInput(input: unknown): unknown {
-  return isObject(input) ? { ...input } : input;
+function runMode(modifiers: {
+  only?: unknown;
+  skip?: unknown;
+  onlyGroup: Set<unknown>;
+  skipGroup: Set<unknown>;
+}): RunMode {
+  return buildArrayProp(modifiers.only) ||
+    buildArrayProp(modifiers.skip) ||
+    modifiers.onlyGroup.size ||
+    modifiers.skipGroup.size
+    ? 'focused'
+    : 'full';
 }
 
-function useResolveCallbackInput(
-  schemaInput: unknown,
-  schemaFocus: ReturnType<typeof schemaFocusOf>,
-  schemaRunResult: SchemaRunResult[] | undefined,
-  retainedCompletePass: boolean,
-): unknown {
-  const base = getCallbackInput(schemaRunResult, schemaInput);
-  if (!retainedCompletePass || !schemaFocus || !isPassing(schemaRunResult)) {
-    return base;
-  }
-  return mergePreviousParsedOutput(
-    base,
-    schemaInput,
-    schemaFocus,
-    usePreviousRunData(),
-  );
+function usePreviousSchemaData(): Record<string, unknown> {
+  return useSchemaIsolate()?.data ?? {};
 }
 
-function isRecordPair(a: unknown, b: unknown): boolean {
-  return isObject(a) && isObject(b);
-}
+type SchemaStateOptions = {
+  coverage: 'complete' | 'focused';
+  input: unknown;
+  schema: unknown;
+  schemaFocus: ReturnType<typeof schemaFocusOf>;
+  schemaRunResult: SchemaRunResult[] | undefined;
+};
 
-function mergePreviousParsedOutput(
-  base: unknown,
-  schemaInput: unknown,
-  schemaFocus: NonNullable<ReturnType<typeof schemaFocusOf>>,
-  previousRun: { output: unknown; sourceInput?: unknown } | undefined,
-): unknown {
-  if (!previousRun || !isRecordPair(base, schemaInput)) return base;
-  if (!isRecordPair(previousRun.output, previousRun.sourceInput)) return base;
-  return copyUnchangedKeys(
-    {
-      base: base as Record<string, unknown>,
-      prevOutput: previousRun.output as Record<string, unknown>,
-      prevSource: previousRun.sourceInput as Record<string, unknown>,
-      schemaInput: schemaInput as Record<string, unknown>,
-    },
-    schemaFocus,
-  );
-}
-
-function copyUnchangedKeys(
-  {
-    base,
-    prevOutput,
-    prevSource,
-    schemaInput,
-  }: {
-    base: Record<string, unknown>;
-    prevOutput: Record<string, unknown>;
-    prevSource: Record<string, unknown>;
-    schemaInput: Record<string, unknown>;
-  },
-  schemaFocus: NonNullable<ReturnType<typeof schemaFocusOf>>,
-): Record<string, unknown> {
-  const merged = { ...base };
-  for (const key of Object.keys(prevOutput)) {
-    if (isUnchangedUnfocused(key, schemaInput, prevSource, schemaFocus)) {
-      merged[key] = prevOutput[key];
-    }
-  }
-  return merged;
-}
-
-function isUnchangedUnfocused(
-  key: string,
-  schemaInput: Record<string, unknown>,
-  prevSource: Record<string, unknown>,
-  schemaFocus: NonNullable<ReturnType<typeof schemaFocusOf>>,
-): boolean {
-  return (
-    !schemaFocus(key) &&
-    Object.prototype.hasOwnProperty.call(schemaInput, key) &&
-    Object.is(schemaInput[key], prevSource[key])
-  );
-}
-
-function useSchemaState(
-  schema: unknown,
-  input: unknown,
-  schemaFocus: ReturnType<typeof schemaFocusOf>,
-  schemaRunResult: SchemaRunResult[] | undefined,
-): Record<string, unknown> {
-  if (!schema) return {};
-  const previous = useSchemaIsolate()?.data ?? {};
+/**
+ * Only a complete parse of this run's input establishes the suite's output.
+ * Fields that passed in earlier focused runs never add up to one: rules over
+ * the whole object would not have run.
+ */
+function useSchemaState(options: SchemaStateOptions): {
+  state: Record<PropertyKey, unknown>;
+  value?: unknown;
+} {
+  const { coverage, input, schema, schemaFocus, schemaRunResult } = options;
+  if (!schema) return { state: {} };
+  const previous = usePreviousSchemaData();
   const passing = isPassing(schemaRunResult);
+  const complete = passing && coverage === 'complete';
+  // A complete pass validated every field, so it restores all of them.
   const remaining = remainingWithdrawals(
-    previous.withdrawnSchemaFields,
-    schemaFocus,
+    previous.withdrawnSchemaFields as string[] | undefined,
+    complete ? null : schemaFocus,
     passing,
   );
-  const complete = isCompletePass(
-    passing,
-    schemaFocus,
-    hadEarlierCompletePass(previous),
-  );
+  const value = getCallbackInput(schemaRunResult, input);
   return {
-    schemaCompletePassed: complete,
-    schemaFields: schemaFieldsOf(schema, input),
-    schemaPassed: !remaining.length && complete,
-    schemaValidation: true,
-    schemaWithdrawn: remaining.length > 0,
-    withdrawnSchemaFields: remaining,
+    state: {
+      [SCHEMA_OUTPUT]: establishedOutput(complete, value),
+      schemaCompletePassed: complete,
+      schemaFields: schemaFieldsOf(schema, input),
+      schemaPassed: !remaining.length && complete,
+      schemaValidation: true,
+      schemaWithdrawn: remaining.length > 0,
+      withdrawnSchemaFields: remaining,
+    },
+    // Without a complete pass the value is this run's data, as released, so a
+    // focused run on a partial input is valid with a partial value.
+    value,
   };
 }
 
-function hadEarlierCompletePass(previous: Record<string, unknown>): boolean {
-  return Boolean(previous.schemaCompletePassed ?? previous.schemaPassed);
+/** What an in-memory `dump()` restores: the output of a complete pass. */
+function establishedOutput(complete: boolean, value: unknown) {
+  return complete ? { value } : undefined;
+}
+
+function runFocusedSchema(
+  schema: unknown,
+  data: unknown,
+  modifiers: { only?: unknown; skip?: unknown },
+  schemaFocus: ReturnType<typeof schemaFocusOf>,
+): [SchemaRunResult[] | undefined, 'complete' | 'focused'] {
+  if (!shouldRunSchema(schema)) return [undefined, 'complete'];
+  if (schemaFocus === null) {
+    return [runSchemaWithParse(schema, data, modifiers), 'complete'];
+  }
+  const complete = tryCompleteParse(schema, data);
+  if (isPassing(complete)) return [complete, 'complete'];
+  return [runSchemaWithParse(schema, data, modifiers), 'focused'];
+}
+
+function tryCompleteParse(
+  schema: unknown,
+  data: unknown,
+): SchemaRunResult[] | null {
+  try {
+    return tryParseSchema(schema, data);
+  } catch {
+    return null;
+  }
 }
 
 function isPassing(
-  results: SchemaRunResult[] | undefined,
+  results: SchemaRunResult[] | null | undefined,
 ): results is SchemaRunResult[] {
   return !!results?.every(result => result.pass);
-}
-
-function isCompletePass(
-  passing: boolean,
-  schemaFocus: ReturnType<typeof schemaFocusOf>,
-  earlier = false,
-): boolean {
-  return passing && (schemaFocus === null || earlier);
 }
 
 function remainingWithdrawals(
@@ -382,11 +357,11 @@ function remainingWithdrawals(
   );
 }
 
-/** Top-level declared keys, falling back to the input for opaque schemas. */
+/** Top-level declared keys, falling back to the input's for opaque schemas. */
 function schemaFieldsOf(schema: unknown, input: unknown): string[] {
   const { __schema } = schema as { __schema?: unknown };
   if (isObject(__schema)) return Object.keys(__schema);
-  return isObject(input) ? Object.keys(input) : [];
+  return isObject(input) && !Array.isArray(input) ? Object.keys(input) : [];
 }
 
 /**
@@ -411,10 +386,16 @@ function snapshotParsedData(data: unknown): unknown {
   if (isArray(data)) {
     return Object.freeze([...(data as unknown[])]);
   }
-  if (isObject(data)) {
+  if (isPlainObject(data)) {
     return freezeAssign({}, data as object);
   }
   return data;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!isObject(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
 }
 
 /**
@@ -448,7 +429,7 @@ function useRunSuiteCallback<
   runData: Parameters<typeof useSetRunData>[0];
   schema: S | undefined;
   schemaRunResult?: SchemaRunResult[];
-  schemaState: Record<string, unknown>;
+  schemaState: Record<PropertyKey, unknown>;
   suiteCallback: SuiteCallbackWithSchema<S, T>;
   useResolver: () => SuiteResult<F, G, S, D>;
 }) {
@@ -795,6 +776,7 @@ function bindSuiteResultMethods<
     configurable: true,
     enumerable: false,
     value: Object.freeze({
+      ...suiteResult.run,
       data: Object.freeze({
         raw: runData,
         parsed: suiteResult.run.data.parsed,

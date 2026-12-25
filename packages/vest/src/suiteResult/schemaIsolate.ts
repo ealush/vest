@@ -8,3 +8,18 @@ export function useSchemaIsolate() {
     child => child?.data?.schemaValidation,
   );
 }
+
+/**
+ * The established output of the last run's complete parse, kept on the schema
+ * isolate's data: an in-memory `dump()` restores exactly this value, whatever
+ * the schema root is. A symbol key, so serialization drops it.
+ */
+export const SCHEMA_OUTPUT = Symbol();
+
+export function schemaOutputOfData(
+  data: object | undefined,
+): { value: unknown } | undefined {
+  return (data as Record<symbol, { value: unknown } | undefined> | undefined)?.[
+    SCHEMA_OUTPUT
+  ];
+}

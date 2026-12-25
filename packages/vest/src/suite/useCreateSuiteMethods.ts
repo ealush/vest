@@ -1,4 +1,4 @@
-import { CB, makeBrand, withCatch } from 'vest-utils';
+import { CB, hasOwnProperty, makeBrand, withCatch } from 'vest-utils';
 import { VestRuntime } from 'vestjs-runtime';
 
 import { useEmit, usePrepareEmitter, Subscribe } from '../core/VestBus/VestBus';
@@ -218,9 +218,16 @@ function useCreateFocus<
   schema?: S,
 ) {
   return function focus(config: SuiteModifiers<F, G>) {
+    const next = { ...modifiers };
+    if (config) {
+      for (const key of ['only', 'skip', 'onlyGroup', 'skipGroup'] as const) {
+        if (hasOwnProperty(config, key))
+          Object.assign(next, { [key]: config[key] });
+      }
+    }
     return useCreateSuiteMethods<F, G, T, S>(
       suiteCallback,
-      { ...modifiers, ...config },
+      next,
       subscribe,
       schema,
     );

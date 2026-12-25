@@ -45,6 +45,19 @@ const ENTRIES = {
     import { enforce } from 'n4s';
     globalThis.result = enforce.isString().test('x');
   `,
+  'relationships suite (vest/relationships)': `
+    import { enforce, test } from 'vest';
+    import { create } from 'vest/relationships';
+    const schema = enforce
+      .shape({ password: enforce.isString(), confirm: enforce.isString() })
+      .dependencies($ => {
+        $.confirm.dependsOn($.password);
+      });
+    const suite = create(data => {
+      test('confirm', () => enforce(data.confirm).isString());
+    }, schema);
+    globalThis.result = suite.changed('password').run({ password: 'a', confirm: 'a' });
+  `,
 };
 
 /**

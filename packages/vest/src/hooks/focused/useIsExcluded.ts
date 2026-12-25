@@ -27,14 +27,22 @@ function useClosestMatchingFocus(
   testObject: TIsolateTest,
   fieldName: string,
 ): TIsolateFocused | null {
-  return Walker.findClosest<TIsolateFocused>(testObject, (child: TIsolate) => {
-    if (!FocusSelectors.isIsolateFocused(child)) return false;
+  // A changed() plan is the default selection. Let explicit callback
+  // declarations match first, preserving ordinary only()/skip() ordering.
+  const { changedFocus } = SuiteContext.useX();
+  const explicit = Walker.findClosest<TIsolateFocused>(
+    testObject,
+    (child: TIsolate) => {
+      if (child === changedFocus || !FocusSelectors.isIsolateFocused(child))
+        return false;
 
-    const data = child.data;
-    if (!data) return false;
+      const data = child.data;
+      if (!data) return false;
 
-    return data.matchAll || asArray(data.match).includes(fieldName);
-  });
+      return data.matchAll || asArray(data.match).includes(fieldName);
+    },
+  );
+  return explicit ?? changedFocus ?? null;
 }
 
 /**

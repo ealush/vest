@@ -15,6 +15,8 @@ import {
   TSchema,
 } from '../suiteResult/SuiteResultTypes';
 
+import type { RunPlanner } from '../suite/runPlanner';
+
 import { TIsolateSuite } from './isolate/IsolateSuite/IsolateSuite';
 import { useReprocessTree } from './isolate/registerTests';
 
@@ -28,18 +30,22 @@ type StateExtra = {
   fieldCallbacks: TinyState<FieldCallbacks>;
   suiteId: string;
   suiteResultCache: CacheApi<SuiteResult<TFieldName, TGroupName, TSchema>>;
+  planner?: RunPlanner;
 };
 const createSuiteResultCache = () =>
   cache<SuiteResult<TFieldName, TGroupName, TSchema>>();
 
 export function useCreateVestState({
   VestReconciler,
+  planner,
 }: {
   VestReconciler: IReconciler;
+  planner?: RunPlanner;
 }) {
   const stateRef: StateExtra = {
     doneCallbacks: createTinyState<DoneCallbacks>(() => []),
     fieldCallbacks: createTinyState<FieldCallbacks>(() => ({})),
+    planner,
     suiteId: seq(),
     suiteResultCache: createSuiteResultCache(),
   };
@@ -57,6 +63,22 @@ export function useDoneCallbacks() {
 
 export function useFieldCallbacks() {
   return useVestState().fieldCallbacks();
+}
+
+/** The relationship planner of a suite from `vest/relationships`. */
+export function useRunPlanner(): RunPlanner | undefined {
+  return useVestState().planner;
+}
+
+/**
+ * Strict schema validity, for suites from `vest/relationships` (those with a
+ * planner): a schema suite is valid only with an established output, so every
+ * schema field must have passed, and a suite resumed from serialized state is
+ * valid only after a run establishes its output again. Suites from `vest` keep
+ * the released rules.
+ */
+export function useIsStrictSchemaSuite(): boolean {
+  return !!useVestState().planner;
 }
 
 function useSuiteId() {

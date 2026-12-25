@@ -6,6 +6,16 @@
 import { resolveGraph } from '../relationshipGraph';
 
 export { isLazyFactoryError } from '../relationshipError';
+export { resolveNamed } from '../relationshipPlanner';
+export {
+  checkRelationshipPaths,
+  declaredFields,
+  relationshipsWithin,
+} from '../relationshipValidation';
+export type {
+  ConcreteRelationship,
+  PathCheck,
+} from '../relationshipValidation';
 
 /**
  * Resolves and caches a schema's graph, throwing for invalid declarations.

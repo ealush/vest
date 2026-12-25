@@ -603,9 +603,10 @@ const memberChildren: Record<string, ChildrenHandler> = {
     args.map((child, index) => [child, [...path, String(index)]]),
 };
 
-// Resolving the graph runs lazy() factories, so a failing factory is reported
-// with the path it describes. A factory that returns no schema yet (an
-// uninitialized binding) fails the same way rather than caching an empty graph.
+// Resolving the graph runs lazy() factories, possibly at create(), so a
+// failing factory is reported with the path it describes. A factory that
+// returns no schema yet (an uninitialized binding) fails the same way rather
+// than caching an empty graph: create() defers both until the first run.
 function resolveLazy(resolve: unknown, path: SchemaPath): unknown {
   if (!isFunction(resolve)) return undefined;
   const schema = runLazyFactory(resolve, path);

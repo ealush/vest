@@ -1,5 +1,6 @@
 import { IsolateKey } from 'vestjs-runtime';
 import { useEmit } from '../VestBus/VestBus';
+import { SuiteContext, useIsBlocked } from '../context/SuiteContext';
 
 import { IsolateTest, TIsolateTest } from '../isolate/IsolateTest/IsolateTest';
 
@@ -41,7 +42,11 @@ function vestTest(
   // This invalidates the suite cache.
   useEmit('TEST_RUN_STARTED');
 
-  return IsolateTest(useAttemptRunTest, testObjectInput, key);
+  const create = () => IsolateTest(useAttemptRunTest, testObjectInput, key);
+  // A blocked field is skipped, and the reconciler drops its earlier verdict.
+  return useIsBlocked(safeFieldName)
+    ? SuiteContext.run({ skipped: true }, create)
+    : create();
 }
 
 export const test = vestTest;

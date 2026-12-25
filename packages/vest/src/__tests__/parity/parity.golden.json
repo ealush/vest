@@ -2087,9 +2087,11 @@
         }
       },
       "valid": true,
+      "value": {
+        "wantsSms": false
+      },
       "isValid": true,
-      "isPending": false,
-      "value": "<undefined>"
+      "isPending": false
     },
     {
       "label": "needed",
@@ -2458,9 +2460,6 @@
       "types": {
         "input": {
           "age": 10
-        },
-        "output": {
-          "age": 10
         }
       },
       "isValid": false,
@@ -2503,9 +2502,6 @@
       "types": {
         "input": {
           "a": "x"
-        },
-        "output": {
-          "a": "x"
         }
       },
       "isValid": false,
@@ -2522,8 +2518,10 @@
       "warnings": [],
       "groups": {},
       "tests": {},
-      "valid": false,
-      "issues": [],
+      "valid": true,
+      "value": {
+        "a": 1
+      },
       "types": {
         "input": {
           "a": 1
@@ -2532,9 +2530,8 @@
           "a": 1
         }
       },
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "isValid": true,
+      "isPending": false
     }
   ],
   "schema: focus({ skip }) after a failing full run": [
@@ -2571,10 +2568,6 @@
       ],
       "types": {
         "input": {
-          "a": "x",
-          "b": 1
-        },
-        "output": {
           "a": "x",
           "b": 1
         }
@@ -2618,10 +2611,6 @@
         "input": {
           "a": "x",
           "b": 1
-        },
-        "output": {
-          "a": "x",
-          "b": 1
         }
       },
       "isValid": false,
@@ -2640,8 +2629,11 @@
       "warnings": [],
       "groups": {},
       "tests": {},
-      "valid": false,
-      "issues": [],
+      "valid": true,
+      "value": {
+        "name": "a",
+        "age": 7
+      },
       "types": {
         "input": {
           "name": "a",
@@ -2652,9 +2644,8 @@
           "age": 7
         }
       },
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "isValid": true,
+      "isPending": false
     },
     {
       "label": "invalid name",
@@ -2691,10 +2682,6 @@
         "input": {
           "name": 1,
           "age": "7"
-        },
-        "output": {
-          "name": 1,
-          "age": "7"
         }
       },
       "isValid": false,
@@ -2713,8 +2700,15 @@
       "warnings": [],
       "groups": {},
       "tests": {},
-      "valid": false,
-      "issues": [],
+      "valid": true,
+      "value": {
+        "meta": {
+          "id": "x",
+          "extra": 1
+        },
+        "prefs": {},
+        "tags": ["a"]
+      },
       "types": {
         "input": {
           "meta": {
@@ -2733,9 +2727,8 @@
           "tags": ["a"]
         }
       },
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "isValid": true,
+      "isPending": false
     },
     {
       "label": "bad tag",
@@ -2770,13 +2763,6 @@
       ],
       "types": {
         "input": {
-          "meta": {
-            "id": "x"
-          },
-          "prefs": {},
-          "tags": ["a", 2]
-        },
-        "output": {
           "meta": {
             "id": "x"
           },
@@ -2827,12 +2813,6 @@
             "name": 1
           },
           "other": "x"
-        },
-        "output": {
-          "profile": {
-            "name": 1
-          },
-          "other": "x"
         }
       },
       "isValid": false,
@@ -2853,12 +2833,6 @@
       "issues": [],
       "types": {
         "input": {
-          "profile": {
-            "name": "ok"
-          },
-          "other": "x"
-        },
-        "output": {
           "profile": {
             "name": "ok"
           },
@@ -2915,10 +2889,6 @@
         "input": {
           "a": "x",
           "b": 1
-        },
-        "output": {
-          "a": "x",
-          "b": 1
         }
       },
       "isValid": false,
@@ -2967,10 +2937,6 @@
       ],
       "types": {
         "input": {
-          "a": "x",
-          "b": 1
-        },
-        "output": {
           "a": "x",
           "b": 1
         }
@@ -3050,8 +3016,7 @@
         }
       ],
       "types": {
-        "input": null,
-        "output": null
+        "input": null
       },
       "isValid": false,
       "isPending": false,
@@ -3067,8 +3032,10 @@
       "warnings": [],
       "groups": {},
       "tests": {},
-      "valid": false,
-      "issues": [],
+      "valid": true,
+      "value": {
+        "a": "x"
+      },
       "types": {
         "input": {
           "a": "x"
@@ -3077,9 +3044,8 @@
           "a": "x"
         }
       },
-      "isValid": false,
-      "isPending": false,
-      "value": "<undefined>"
+      "isValid": true,
+      "isPending": false
     }
   ],
   "serialization: resume restores verdicts": [

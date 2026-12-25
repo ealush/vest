@@ -37,6 +37,12 @@ The `n4s` package now includes `@types/validator` as a regular dependency becaus
 
 Focused runs retain schema errors outside their focus. After a failing full run, `only()` on another field still reports the failing field and keeps `valid: false` until that error is cleared. Repeated parent skips preserve nested schema failures.
 
+## Complete validation issues
+
+Schema and user-test failures without a message, or with an empty one, are included in `result.issues` with `Validation failed`. Issue paths are unchanged: `result.issues` names the field (`['rows.0.name']`), and the Standard Schema adapter splits it into segments (`['rows', '0', 'name']`).
+
+A failure of the input as a whole (for example, a non-object passed to an object schema) is still reported in `errors` under the `__root__` test name, but its issue now omits `path` instead of reporting the internal `['__root__']` segment. A user test or schema key that reuses the `__root__` name is reported the same way.
+
 # Upgrading from V5 to V6
 
 Vest brings significant improvements to the API, focusing on better developer experience, type safety, and standard compliance.

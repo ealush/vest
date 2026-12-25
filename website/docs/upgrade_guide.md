@@ -13,6 +13,10 @@ This section covers fixes and additions within Vest 6 for applications already u
 
 When a new run supersedes a pending run of the same suite, awaiting the older handle now resolves with the newest run's result. Superseded handles previously could remain pending indefinitely.
 
+## runStatic() runs on its own state
+
+`suite.runStatic(data)` and the Standard Schema `validate()` of a suite now always run on their own state. Before, they ran on the stateful suite's state: the static result was written into `suite.get()`, and a later `suite.run()` superseded a pending static run, which then resolved with that run's result. A suite run from inside another suite's test now also uses its own state. Use `runStatic()` to validate a submission while the user keeps editing.
+
 ## Resetting a field with pending validation
 
 `resetField(fieldName)` cancels pending async tests for that field. Late results cannot restore its errors, including after repeated resets. The field can be validated normally on the next run.
@@ -23,7 +27,7 @@ Keyed tests retain their verdict under their current field name after reordering
 
 ## Custom validation rules must be functions
 
-`enforce.extend()` now rejects non-function rules immediately. Valid custom rules continue to work as before; malformed extensions throw when registered instead of failing later during validation.
+`enforce.extend()` now rejects non-function rules immediately. Valid custom rules continue to work as before; a malformed extension throws when registered instead of failing later during validation.
 
 ## Composed validation rules
 
@@ -31,7 +35,7 @@ Rules returned by `compose()` now also support `.validate()`, `.parse()`, and th
 
 ## Validator type dependency
 
-The `n4s` package now includes `@types/validator` as a regular dependency because its emitted TypeScript declarations import types from `validator/es/lib`. Consumers receive those types when installing `n4s`.
+The `n4s` package includes `@types/validator` as a regular dependency because its emitted TypeScript declarations for `date`, `email`, and `isURL` import types from `validator` (compatible with NodeNext ESM and CJS). Consumers receive those types when installing `n4s`.
 
 ## Schema errors outside focused runs
 
@@ -53,16 +57,31 @@ When `only()`, `skip()`, or `focus()` runs on a schema suite with a complete, va
 
 The full parse runs the rules and parsers of fields outside the focus, so a custom rule with side effects, or one that reads `enforce.context()`, now runs on focused runs too.
 
-Focus keeps each unfocused field's verdict, but not the input it had: when the full parse fails, `result.value` is this run's data with the focused fields parsed, as before. Suite validity is unchanged: with tests, the tests decide it.
+Focus keeps each unfocused field's verdict, but a suite from `vest` doesn't keep the input it had: when the full parse fails, `result.value` is this run's data with the focused fields parsed, as before. Suite validity is unchanged: with tests, the tests decide it.
+
+- A passing focused run parses the whole input once, so on wide schemas it costs about as much schema work as a complete run. When the complete parse fails, the focused fields are parsed again. Reusing the output of unchanged fields is tracked in [#1362](https://github.com/ealush/vest/issues/1362).
 
 `result.run` also describes each run:
 
-- `mode`: `'full'` for `suite.run()`, `'focused'` for a run started from `only()`, `skip()`, `onlyGroup()`, `skipGroup()` or `focus()`.
+- `mode`: `'full'` for `suite.run()`, `'focused'` for a run started from `only()`, `skip()`, `onlyGroup()`, `skipGroup()` or `focus()`, `'changed'` for `suite.changed()`.
 - `parseCoverage`: `'complete'` when `run.data.parsed` is the complete parsed output of this input (always, without a schema), otherwise `'partial'`.
+- `changed` and `blocked`: the names passed to `changed()`, and the fields a failing dependency blocked. Both are empty outside [schema relationships](./guides/schema-relationships.md).
 
 ## Resetting or removing a schema field
 
 Calling `resetField()` or `remove()` on a schema field now withdraws that field's schema pass until it is validated again, including for bracket-indexed paths like `rows[0]` (while leaving unvalidated extra keys on `enforce.loose()` schemas unaffected). Resuming a serialized suite via `SuiteSerializer.resume()` also isolates run metadata per suite so resumed results do not leak another suite's parsed `value` (leaving `value` `undefined` until the resumed suite runs).
+
+## Schema relationships
+
+New and opt-in. Relationships change nothing for suites created with `create` from `vest`.
+
+- Declare relationships on a schema with `schema.dependencies($ => { $.confirm.dependsOn($.password); })`. A dependency describes which input values a field's validation result depends on.
+- Create the suite with `import { create } from 'vest/relationships'`. That suite adds `suite.changed(field)`, and in `run()` and `changed()` (not `only()` or `focus()`) it blocks a field whose dependency fails its schema (`result.run.blocked`). Its callback `data` is typed as a deep partial of the schema's input or output. `changed()` requires an Enforce schema. Its schema validity is strict: it is valid only once every schema field has passed and their inputs pass the schema together, so a valid result always has its complete `value`, and a suite resumed from serialized state is valid only after a run establishes that output again. Suites from `vest` keep their rules.
+- `describeSchema(schema)` returns the graph as versioned JSON (`version: 1`). Import it from `vest/relationships`, or from `n4s/relationships` for standalone schemas.
+- A custom rule named `dependencies`, registered with `enforce.extend()`, keeps working and replaces the `.dependencies()` builder on rule chains. Schema fields can use that name either way.
+- `EnforceSchemaError` exposes a stable `code` so callers can match on `error.code` instead of parsing messages.
+
+See [Schema Relationships](./guides/schema-relationships.md).
 
 # Upgrading from V5 to V6
 

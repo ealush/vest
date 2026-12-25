@@ -65,7 +65,9 @@ r.value; // { name: 'Bob', age: 'oops' } — age is this run's, unparsed
 r.run.parseCoverage; // 'partial'
 ```
 
-Run the whole suite before relying on `result.value` for the current input, for example on submission.
+Suites from `vest/relationships` are stricter: they keep each field's last passing input and are valid only when those inputs pass the schema together. See [validity and output](./schema-relationships.md#validity-and-output).
+
+Validate the whole input before relying on `result.value` for the current input. On submission, use `await suite.runStatic(snapshot)`. It doesn't write to the suite's state, so also call `suite.run(data)` if the form shows the suite's errors: otherwise they disappear on the next field run.
 
 When the schema rejects the input, the suite callback receives the input as it was passed in, so your tests can still run and report their messages. The callback's parameter type describes the parsed output, so a field that failed parsing can still hold its original form inside a test.
 

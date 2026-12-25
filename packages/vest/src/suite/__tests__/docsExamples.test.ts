@@ -9,6 +9,9 @@ import debounce from '../../exports/debounce';
 import { memo } from '../../exports/memo';
 import { SuiteSerializer } from '../../exports/SuiteSerializer';
 import * as vest from '../../vest';
+import * as relationships from '../../exports/relationships';
+import * as n4s from 'n4s';
+import * as n4sRelationships from 'n4s/relationships';
 
 type Runtime = Record<string, unknown>;
 
@@ -22,6 +25,9 @@ const moduleMap: Runtime = {
   'vest/debounce': { __esModule: true, default: debounce },
   'vest/exports/SuiteSerializer': { SuiteSerializer },
   'vest/memo': { memo },
+  'vest/relationships': relationships,
+  n4s,
+  'n4s/relationships': n4sRelationships,
 };
 
 function throwOnTranspileDiagnostics(output: ts.TranspileOutput): void {
@@ -135,6 +141,543 @@ describe('executable documentation examples', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.useRealTimers();
+  });
+
+  describe('schema relationships guide', () => {
+    const guide = 'website/docs/guides/schema-relationships.md';
+    type Suite = ReturnType<typeof relationships.create>;
+    const item = (binding: string) => ({ type: 'item', binding });
+    const invalidate = (source: unknown[], target: unknown[]) => ({
+      source,
+      target,
+      effect: 'invalidate',
+    });
+
+    it('runs the quick start and the untouched-field example', () => {
+      const { suite, result } = executeCodeBlock(guide, 0, {
+        formData: { password: 'new', confirm: 'old' },
+      }) as { suite: Suite; result: vest.SuiteResult };
+      expect(result.run.mode).toBe('changed');
+      expect(result.run.changed).toEqual(['password']);
+      expect(result.run.focus?.only).toEqual(['password', 'confirm']);
+      expect(result.hasErrors('confirm')).toBe(true);
+      expect(result.valid).toBe(false);
+      expect('changed' in vest.create(() => {})).toBe(false);
+
+      const fixed = suite
+        .changed('confirm')
+        .run({ password: 'new', confirm: 'new' });
+      expect(fixed.hasErrors()).toBe(false);
+      expect([fixed.valid, suite.get().valid, suite.isValid()]).toEqual([
+        true,
+        true,
+        true,
+      ]);
+
+      const untouched = executeCodeBlock(guide, 4, {
+        suite,
+        touched: { confirm: false },
+        formData: { password: 'newer', confirm: '' },
+      }) as { untouchedResult: vest.SuiteResult };
+      expect(untouched.untouchedResult.run.focus).toEqual({
+        only: ['password'],
+        skip: ['confirm'],
+      });
+      expect(untouched.untouchedResult.hasErrors('confirm')).toBe(false);
+
+      const touchedAfter = executeCodeBlock(guide, 4, {
+        suite,
+        touched: { confirm: true },
+        formData: { password: 'new', confirm: 'old' },
+      }) as { untouchedResult: vest.SuiteResult };
+      expect(touchedAfter.untouchedResult.hasErrors('confirm')).toBe(true);
+    });
+
+    it('distinguishes the validated output from what this run parsed', () => {
+      const { suite } = executeCodeBlock(guide, 0, {
+        formData: { password: 'a', confirm: 'a' },
+      }) as { suite: Suite };
+      const { edit } = executeCodeBlock(guide, 3, {
+        suite,
+        formData: { password: 'a', confirm: 'a' },
+      }) as { edit: vest.SuiteResult };
+      expect(edit.valid).toBe(true);
+      expect(edit.value).toEqual({ password: 'a', confirm: 'a' });
+
+      // A partial changed run: password fails, so the whole input isn't parsed.
+      const partial = executeCodeBlock(guide, 3, {
+        suite,
+        formData: { password: 1, confirm: 'a' },
+      }) as { edit: vest.SuiteResult };
+      expect(partial.edit.run.parseCoverage).toBe('partial');
+      expect(partial.edit.value).toBeUndefined();
+    });
+
+    it('submits through runStatic() without touching interactive state', async () => {
+      const { suite } = executeCodeBlock(guide, 0, {
+        formData: { password: 'a', confirm: 'b' },
+      }) as { suite: Suite };
+      const saved: unknown[] = [];
+      const { submit } = executeCodeBlock(guide, 1, {
+        save: async (value: unknown) => {
+          saved.push(value);
+        },
+        suite,
+      }) as {
+        submit: (
+          formData: object,
+          show: (result: vest.SuiteResult) => void,
+        ) => Promise<vest.SuiteResult>;
+      };
+      const shown: vest.SuiteResult[] = [];
+      const show = (result: vest.SuiteResult) => void shown.push(result);
+      const complete = await submit({ password: 'a', confirm: 'a' }, show);
+      expect(complete.valid).toBe(true);
+      expect(complete.run.parseCoverage).toBe('complete');
+      expect(saved).toEqual([{ password: 'a', confirm: 'a' }]);
+      await submit({ password: 'a', confirm: 'x' }, show);
+      expect(saved).toHaveLength(1);
+      // Submit errors are in the suite, so the next changed run keeps them.
+      expect(shown.at(-1)?.hasErrors('confirm')).toBe(true);
+      suite.changed([]).run({ password: 'a', confirm: 'x' });
+      expect(suite.get().hasErrors('confirm')).toBe(true);
+    });
+
+    it('submits a locked form with one run(), async test included', async () => {
+      const release: (() => void)[] = [];
+      const suite = relationships.create(
+        () => {
+          vest.test('username', 'Username is taken', async () => {
+            await new Promise<void>(resolve => release.push(resolve));
+            throw new Error();
+          });
+        },
+        vest.enforce.shape({ username: vest.enforce.isString() }),
+      );
+      const save = vi.fn();
+      const { submitLockedForm } = executeCodeBlock(guide, 2, {
+        save,
+        suite,
+      }) as {
+        submitLockedForm: (formData: object) => Promise<vest.SuiteResult>;
+      };
+
+      // A check started by a keystroke is still pending at submit.
+      suite.changed('username').run({ username: 'ada' });
+      let settled = false;
+      const submitting = submitLockedForm({ username: 'ada' }).then(result => {
+        settled = true;
+        return result;
+      });
+      release[0]();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(settled).toBe(false);
+
+      release[1]();
+      const result = await submitting;
+      expect(result.valid).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+      // The errors are in the suite, with no second run.
+      expect(suite.get().getErrors('username')).toEqual(['Username is taken']);
+      expect(release).toHaveLength(2);
+    });
+
+    it('blocks a dependent whose dependency fails, as documented', () => {
+      const { signup, short } = executeCodeBlock(guide, 5) as {
+        signup: Suite;
+        short: vest.SuiteResult;
+      };
+      expect(short.getErrors()).toEqual({
+        password: ['Use at least 8 characters'],
+      });
+      expect(short.run.blocked).toEqual(['confirm']);
+      expect(short.isTested('confirm')).toBe(false);
+
+      const full = signup.run({ password: 'abc', confirm: 'abd' });
+      expect(full.run.blocked).toEqual(['confirm']);
+      const focused = signup.only('confirm').run({
+        password: 'abc',
+        confirm: 'abd',
+      });
+      expect(focused.run.blocked).toEqual([]);
+      expect(focused.hasErrors('confirm')).toBe(true);
+
+      const fixed = signup.changed('password').run({
+        password: 'abcdefgh',
+        confirm: 'abcdefgx',
+      });
+      expect(fixed.run.blocked).toEqual([]);
+      expect(fixed.getErrors()).toEqual({
+        confirm: ['Passwords do not match'],
+      });
+    });
+
+    it('selects the documented row dependents', () => {
+      const rows = Array.from({ length: 6 }, () => ({
+        country: 'US',
+        state: 'CA',
+        price: 1,
+      }));
+      const { rowSuite, schema } = executeCodeBlock(guide, 6, {
+        create: relationships.create,
+        enforce: vest.enforce,
+        data: { currency: 'USD', rows },
+      }) as { rowSuite: Suite; schema: object };
+      expect(rowSuite.get().run.focus?.only).toEqual([
+        'currency',
+        ...rows.map((_, i) => `rows.${i}.price`),
+      ]);
+      expect(
+        rowSuite.changed('rows.5.country').run({ currency: 'USD', rows }).run
+          .focus?.only,
+      ).toEqual(['rows.5.country', 'rows.5.state']);
+      expect(
+        n4sRelationships.resolveAffected(schema, 'rows.5.country', {
+          currency: 'USD',
+          rows,
+        }),
+      ).toEqual([
+        ['rows', 5, 'country'],
+        ['rows', 5, 'state'],
+      ]);
+    });
+
+    it('describes the documented relationship patterns', () => {
+      const describe = (index: number, name: string) =>
+        relationships.describeSchema(
+          executeCodeBlock(guide, index)[name] as object,
+        );
+      expect(describe(7, 'checkout')).toEqual({
+        version: 1,
+        relationships: [
+          invalidate(['billing', 'country'], ['billing', 'state']),
+          invalidate(['shipping', 'country'], ['shipping', 'state']),
+        ],
+      });
+      const items = ['orders', item('array'), 'items', item('array')];
+      expect(describe(8, 'cart')).toEqual({
+        version: 1,
+        relationships: [
+          invalidate([...items, 'price'], [...items, 'discount']),
+          invalidate(['promoCode'], [...items, 'discount']),
+        ],
+      });
+      expect(describe(9, 'stay')).toEqual({
+        version: 1,
+        relationships: [
+          invalidate(['checkOut'], ['checkIn']),
+          invalidate(['checkIn'], ['checkOut']),
+        ],
+      });
+      expect(describe(10, 'account')).toEqual({
+        version: 1,
+        relationships: [
+          invalidate(['company', 'country'], ['company', 'taxId']),
+          invalidate(['accountType'], ['company', 'taxId']),
+        ],
+      });
+    });
+
+    it('runs the async dependency example', async () => {
+      const checkUsername = vi.fn(async () => ({ available: true }));
+      const { signupSuite } = executeCodeBlock(guide, 11, {
+        checkUsername,
+      }) as { signupSuite: Suite };
+      const formData = { organizationId: 'acme', username: 'ada' };
+      await signupSuite.changed('organizationId').run(formData);
+      expect(checkUsername).toHaveBeenCalledWith('acme', 'ada');
+    });
+
+    it('runs the standalone graph example', () => {
+      const graph = executeCodeBlock(guide, 12);
+      expect(graph.description).toEqual({
+        version: 1,
+        relationships: [invalidate(['password'], ['confirm'])],
+      });
+      expect(graph.affected).toEqual([['password'], ['confirm']]);
+    });
+
+    it('adds up repeated dependencies() calls', () => {
+      const { enforce } = vest;
+      const schema = enforce
+        .shape({ a: enforce.isString(), b: enforce.isString() })
+        .dependencies($ => {
+          $.b.dependsOn($.a);
+        })
+        .dependencies($ => {
+          $.a.dependsOn($.b);
+        });
+      expect(relationships.describeSchema(schema).relationships).toEqual([
+        invalidate(['a'], ['b']),
+        invalidate(['b'], ['a']),
+      ]);
+    });
+
+    it('reports the documented declaration error codes', () => {
+      const { enforce } = vest;
+      const codeOf = (fn: () => unknown) => {
+        try {
+          fn();
+        } catch (error) {
+          return (error as { code?: string }).code;
+        }
+        return undefined;
+      };
+      const fields = () => ({ a: enforce.isString(), b: enforce.isString() });
+      expect(
+        codeOf(() =>
+          relationships.create(
+            () => {},
+            enforce.shape(fields()).dependencies(($: any) => {
+              $.b.dependsOn($.missing);
+            }),
+          ),
+        ),
+      ).toBe('UNKNOWN_REFERENCE');
+      expect(
+        codeOf(() =>
+          relationships.describeSchema(
+            enforce.shape(fields()).dependencies(($: any) => {
+              $.dependsOn($.a);
+            }),
+          ),
+        ),
+      ).toBe('ROOT_DECLARATION');
+      expect(
+        codeOf(() =>
+          relationships.describeSchema(
+            enforce.shape(fields()).dependencies((() => {
+              throw new Error('x');
+            }) as never),
+          ),
+        ),
+      ).toBe('BUILDER_FAILED');
+      expect(
+        codeOf(() =>
+          relationships.describeSchema(
+            enforce.shape(fields()).dependencies((async () => {}) as never),
+          ),
+        ),
+      ).toBe('ASYNC_BUILDER');
+    });
+
+    it('validates only the selected paths, as the contract says', () => {
+      const { enforce } = vest;
+      const rows = enforce
+        .shape({
+          rows: enforce.isArrayOf(
+            enforce.shape({
+              country: enforce.isString().longerThan(1),
+              state: enforce.isString(),
+            }),
+          ),
+        })
+        .dependencies($ => {
+          $.rows.$item.state.dependsOn($.rows.$item.country);
+        });
+      const suite = relationships.create(() => {}, rows);
+      const data = {
+        rows: [
+          { country: 'US', state: 'NY' },
+          { country: 'X', state: 'Y' },
+        ],
+      };
+      // Another row's failure is neither reported nor cleared.
+      expect(suite.changed('rows.0.country').run(data).getErrors()).toEqual({});
+      suite.run(data);
+      expect(
+        suite
+          .changed('rows.0.country')
+          .run(data)
+          .hasErrors('rows.1.country' as 'rows'),
+      ).toBe(true);
+      // A removed member's results clear.
+      const removed = suite
+        .changed('rows.1')
+        .run({ rows: [{ country: 'US', state: 'NY' }] });
+      expect(removed.hasErrors()).toBe(false);
+      expect(removed.valid).toBe(true);
+    });
+
+    it('decorates with a parent message without widening the run', () => {
+      const { enforce } = vest;
+      const suite = relationships.create(
+        () => {},
+        enforce
+          .shape({
+            a: enforce.isString().longerThan(2),
+            b: enforce.isString().longerThan(2),
+          })
+          .message('Invalid form'),
+      );
+      const result = suite.changed('a').run({ a: 'x', b: 'y' });
+      expect(result.getErrors()).toEqual({ a: ['Invalid form'] });
+      expect(result.run.parseCoverage).toBe('partial');
+      // `a` was not validated again, so its result is kept.
+      expect(suite.changed('b').run({ a: 'xyz', b: 'y' }).getErrors()).toEqual({
+        a: ['Invalid form'],
+        b: ['Invalid form'],
+      });
+    });
+
+    it('reports a strict unknown key at any depth, and clears it', () => {
+      const { enforce } = vest;
+      const suite = relationships.create(
+        () => {},
+        enforce.shape({ user: enforce.shape({ name: enforce.isString() }) }),
+      );
+      expect(
+        suite
+          .changed('user.extra')
+          .run({ user: { extra: 1, name: 'x' } } as never)
+          .hasErrors('user.extra' as never),
+      ).toBe(true);
+      expect(
+        suite
+          .changed('user.name')
+          .run({ user: { name: 'x' } })
+          .hasErrors('user.extra' as never),
+      ).toBe(true);
+      expect(
+        suite
+          .changed('user.extra' as never)
+          .run({ user: { name: 'x' } })
+          .hasErrors('user.extra' as never),
+      ).toBe(false);
+    });
+
+    it('selects nothing for changed([]) and runs normally for changed(undefined)', () => {
+      const { enforce, test } = vest;
+      const ran = vi.fn();
+      const suite = relationships.create(
+        () => {
+          test('a', () => void ran());
+        },
+        enforce.shape({ a: enforce.isString() }),
+      );
+      suite.run({ a: 5 } as never);
+      const none = suite.changed([]).run({ a: 'x' });
+      expect(ran).toHaveBeenCalledTimes(1);
+      expect(none.hasErrors('a')).toBe(true);
+      const plain = suite.changed(undefined).run({ a: 'x' });
+      expect(plain.run.mode).toBe('full');
+      expect(plain.valid).toBe(true);
+    });
+
+    it('lets skip() in the callback win over the selection', () => {
+      const { enforce, skip, test } = vest;
+      const ran: string[] = [];
+      const schema = enforce
+        .shape({ a: enforce.isString(), b: enforce.isString() })
+        .dependencies($ => {
+          $.b.dependsOn($.a);
+        });
+      const suite = relationships.create(() => {
+        skip('b');
+        test('a', () => void ran.push('a'));
+        test('b', () => void ran.push('b'));
+      }, schema);
+      suite.changed('a').run({ a: 'x', b: 'y' });
+      expect(ran).toEqual(['a']);
+    });
+
+    // The guide: a blocked field's tests are skipped and its earlier verdict
+    // is dropped (unlike skipWhen(true), which keeps it).
+    it('clears the earlier verdict of a blocked field', () => {
+      const { enforce, test } = vest;
+      const schema = enforce
+        .shape({
+          password: enforce.isString().longerThanOrEquals(8),
+          confirm: enforce.isString(),
+        })
+        .dependencies($ => {
+          $.confirm.dependsOn($.password);
+        });
+      const suite = relationships.create(data => {
+        test('confirm', 'Passwords do not match', () => {
+          enforce(data.confirm).equals(data.password);
+        });
+      }, schema);
+      suite.run({ password: 'abcdefgh', confirm: 'abcdefgx' });
+      expect(suite.hasErrors('confirm')).toBe(true);
+      const blocked = suite
+        .changed('password')
+        .run({ password: 'abc', confirm: 'abcdefgx' });
+      expect(blocked.run.blocked).toEqual(['confirm']);
+      expect(blocked.hasErrors('confirm')).toBe(false);
+      expect(blocked.isTested('confirm')).toBe(false);
+    });
+
+    it('gives the callback the parsed values of validated paths', () => {
+      const { enforce, test } = vest;
+      const seen: unknown[] = [];
+      const suite = relationships.create(
+        data => {
+          seen.push(data);
+          test('max', 'too low', () => {
+            enforce(Number(data.max)).greaterThan(Number(data.min));
+          });
+        },
+        enforce
+          .shape({
+            max: enforce.isNumeric().toNumber(),
+            min: enforce.isNumeric().toNumber(),
+            name: enforce.isString().longerThan(3),
+          })
+          .dependencies($ => {
+            $.max.dependsOn($.min);
+          }),
+      );
+      const partial = suite
+        .changed('max')
+        .run({ max: '9', min: '3', name: 'x' } as never);
+      expect(seen.at(-1)).toEqual({ max: 9, min: 3, name: 'x' });
+      expect(partial.run.data.parsed).toEqual({ max: 9, min: 3 });
+      expect(partial.run.parseCoverage).toBe('partial');
+
+      const invalidMin = suite
+        .changed('max')
+        .run({ max: '9', min: 'abc', name: 'long' } as never);
+      expect(invalidMin.hasErrors('min')).toBe(true);
+      expect(invalidMin.run.blocked).toEqual(['max']);
+
+      const complete = suite
+        .changed('min')
+        .run({ max: '9', min: '3', name: 'long' } as never);
+      expect(complete.run.parseCoverage).toBe('complete');
+      expect(seen.at(-1)).toEqual({ max: 9, min: 3, name: 'long' });
+      expect(complete.valid).toBe(true);
+      expect(complete.value).toEqual({ max: 9, min: 3, name: 'long' });
+    });
+
+    it('needs a complete parse after a nested check, as documented', () => {
+      const { enforce } = vest;
+      const schema = enforce.shape({
+        rows: enforce.isArrayOf(enforce.shape({ a: enforce.isString() })),
+        title: enforce.isString(),
+      });
+      const suite = relationships.create(() => {}, schema);
+      suite.changed('title').run({ rows: [{ a: 'x' }], title: 't' });
+      // rows was never validated and has no kept value, so the complete
+      // parse that follows a passing nested check establishes it.
+      const nested = suite
+        .changed('rows.0.a')
+        .run({ rows: [{ a: 'x' }], title: 't' });
+      expect(nested.run.parseCoverage).toBe('complete');
+      expect(nested.valid).toBe(true);
+      const resumed = relationships.create(() => {}, schema);
+      expect(
+        resumed.changed('title').run({ rows: [{ a: 5 }], title: 't' } as never)
+          .valid,
+      ).toBe(false);
+    });
+
+    it('rejects changed() on a schema that is not an Enforce rule', () => {
+      const suite = relationships.create(() => {}, {
+        parse: (data: unknown) => data,
+      } as any);
+      expect(() => (suite as any).changed('a').run({ a: 1 })).toThrow();
+    });
   });
 
   it('runs the Getting Started suite exactly as documented', async () => {
@@ -372,5 +915,191 @@ describe('executable documentation examples', () => {
     expect(
       suite.runStatic({ password: 'secret', confirm: 'different' }).hasErrors(),
     ).toBe(true);
+  });
+
+  describe('schema relationship recipes', () => {
+    const recipes = 'website/docs/recipes/schema_relationships_recipes.md';
+    type Suite = ReturnType<typeof relationships.create>;
+
+    it('waits for the user to reach confirm before checking it', async () => {
+      const { onFieldChange, onSubmit } = executeCodeBlock(recipes, 0) as {
+        onFieldChange: (name: string, data: object) => vest.SuiteResult;
+        onSubmit: (data: object) => {
+          shown: vest.SuiteResult;
+          verdict: vest.SuiteResult;
+        };
+      };
+
+      const first = onFieldChange('password', {
+        password: 'abcdefgh',
+        confirm: '',
+      });
+      expect(first.run.focus).toEqual({
+        only: ['password'],
+        skip: ['confirm'],
+      });
+      expect(first.hasErrors()).toBe(false);
+
+      const mismatch = onFieldChange('confirm', {
+        password: 'abcdefgh',
+        confirm: 'abc',
+      });
+      expect(mismatch.getErrors('confirm')).toEqual(['Passwords do not match']);
+
+      const both = onFieldChange('password', {
+        password: 'abc',
+        confirm: 'abc',
+      });
+      expect(both.run.focus?.only).toEqual(['password', 'confirm']);
+      expect(both.getErrors('password')).toEqual([
+        'Password must be at least 8 characters',
+      ]);
+      expect(both.hasErrors('confirm')).toBe(false);
+
+      // The password rule is a test, so it doesn't block confirm.
+      const rejected = onSubmit({ password: 'abc', confirm: 'xyz' });
+      expect(rejected.shown.hasErrors('confirm')).toBe(true);
+      const short = onFieldChange('confirm', {
+        password: 'abc',
+        confirm: 'xyz',
+      });
+      expect(short.getErrors('password')).toEqual([
+        'Password must be at least 8 characters',
+      ]);
+
+      const submitted = await onSubmit({
+        password: 'abcdefgh',
+        confirm: 'abcdefgh',
+      }).verdict;
+      expect(submitted.valid).toBe(true);
+      expect(submitted.run.parseCoverage).toBe('complete');
+    });
+
+    it('compares against the parsed value of a direct source', () => {
+      const { priceFilter, tooLow } = executeCodeBlock(recipes, 1) as {
+        priceFilter: Suite;
+        tooLow: vest.SuiteResult;
+      };
+      expect(tooLow.getErrors('max')).toEqual([
+        'Maximum must be greater than the minimum',
+      ]);
+
+      const fixed = priceFilter.changed('max').run({ min: '10', max: '50' });
+      expect(fixed.run.focus?.only).toEqual(['max']);
+      expect(fixed.hasErrors()).toBe(false);
+      expect(fixed.valid).toBe(true);
+      expect(fixed.value).toEqual({ min: 10, max: 50 });
+
+      const invalidMin = priceFilter
+        .changed('min')
+        .run({ min: 'abc', max: '50' });
+      expect(invalidMin.getErrors('min')).toEqual(['Enter a number']);
+      expect(invalidMin.hasErrors('max')).toBe(false);
+      expect(invalidMin.run.blocked).toEqual(['max']);
+    });
+
+    it('rechecks the budget when a row changes or is removed', () => {
+      const { expenses, onAmountChange, onRowRemoved } = executeCodeBlock(
+        recipes,
+        2,
+      ) as {
+        expenses: Suite;
+        onAmountChange: (index: number, report: object) => vest.SuiteResult;
+        onRowRemoved: (index: number, report: object) => vest.SuiteResult;
+      };
+      const a = { id: 'a', amount: 40 };
+      const b = { id: 'b', amount: 40 };
+      const c = { id: 'c', amount: -1 };
+      expenses.run({ budget: 100, rows: [a, b, c] });
+      expect(expenses.get().getErrors()).toEqual({
+        'rows.2.amount': ['Amount must be positive'],
+      });
+
+      const edited = onAmountChange(1, {
+        budget: 100,
+        rows: [a, { ...b, amount: 70 }, c],
+      });
+      expect(edited.run.focus?.only).toEqual(['rows.1.amount', 'budget']);
+      expect(edited.getErrors()).toEqual({
+        'rows.2.amount': ['Amount must be positive'],
+        budget: ['The report exceeds the budget'],
+      });
+
+      const removedLast = onRowRemoved(2, {
+        budget: 100,
+        rows: [a, { ...b, amount: 70 }],
+      });
+      expect(removedLast.getErrors()).toEqual({
+        budget: ['The report exceeds the budget'],
+      });
+
+      expenses.run({ budget: 100, rows: [{ ...a, amount: -1 }, c, b] });
+      const removedMiddle = onRowRemoved(0, { budget: 100, rows: [c, b] });
+      expect(removedMiddle.getErrors()).toEqual({
+        'rows.0.amount': ['Amount must be positive'],
+      });
+
+      for (const rows of [null, {}]) {
+        const malformed = expenses.changed('budget').run({ budget: 100, rows });
+        expect(malformed.run.blocked).toEqual(['budget']);
+        expect(malformed.hasErrors('rows')).toBe(true);
+      }
+      const empty = expenses.run({ budget: 100, rows: [] });
+      expect(empty.run.blocked).toEqual([]);
+      expect(empty.valid).toBe(true);
+    });
+
+    it('keeps a reusable sub-schema relationship inside its mount', () => {
+      const { changedCountry } = executeCodeBlock(recipes, 3) as {
+        changedCountry: vest.SuiteResult;
+      };
+      expect(changedCountry.getErrors()).toEqual({
+        'shipping.region': ['Choose a region in the selected country'],
+      });
+      expect(changedCountry.isTested('billing.region')).toBe(false);
+    });
+
+    it('lists the paths a change affects', () => {
+      expect(executeCodeBlock(recipes, 4).affected).toEqual([
+        'currency',
+        'rows.0.price',
+        'rows.1.price',
+      ]);
+    });
+
+    it('checks the same fields before and after the migration', () => {
+      const { before } = executeCodeBlock(recipes, 5) as { before: Suite };
+      const { after } = executeCodeBlock(recipes, 6) as { after: Suite };
+
+      expect(before.get().getErrors('confirm')).toEqual([
+        'Passwords do not match',
+      ]);
+      expect(after.get().getErrors('confirm')).toEqual([
+        'Passwords do not match',
+      ]);
+    });
+  });
+
+  it('runs the enforce relationships example for standalone n4s', () => {
+    const { graph, affected } = executeCodeBlock(
+      'website/docs/enforce/builtin-enforce-plugins/schema_rules.md',
+      23,
+    );
+    const item = { type: 'item', binding: 'array' };
+    expect(graph).toEqual({
+      version: 1,
+      relationships: [
+        { source: ['password'], target: ['confirm'], effect: 'invalidate' },
+        {
+          source: ['rows', item, 'country'],
+          target: ['rows', item, 'state'],
+          effect: 'invalidate',
+        },
+      ],
+    });
+    expect(affected).toEqual([
+      ['rows', 1, 'country'],
+      ['rows', 1, 'state'],
+    ]);
   });
 });

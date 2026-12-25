@@ -142,24 +142,25 @@ suite.focus({ only: 'whatever' }); // any string accepted
 
 When a suite is typed (via schema or config generic), the following APIs all enforce field and group names at compile time:
 
-| API                                                 | Accepts               |
-| --------------------------------------------------- | --------------------- |
-| `suite.test(fieldName, ...)`                        | Field names           |
-| `suite.only(field)`                                 | Field names           |
-| `suite.skip(field)`                                 | Field names           |
-| `suite.include(field)`                              | Field names           |
-| `suite.optional(field)`                             | Field names           |
-| `suite.group(groupName, cb)`                        | Group names           |
-| `suite.remove(field)`                               | Field names           |
-| `suite.resetField(field)`                           | Field names           |
-| `suite.afterField(field, cb)`                       | Field names           |
-| `suite.focus({ only, skip, onlyGroup, skipGroup })` | Field and group names |
-| `result.hasErrors(field)`                           | Field names           |
-| `result.getErrors(field)`                           | Field names           |
-| `result.hasWarnings(field)`                         | Field names           |
-| `result.getWarnings(field)`                         | Field names           |
-| `result.isValid(field)`                             | Field names           |
-| `result.isTested(field)`                            | Field names           |
+| API                                                 | Accepts                                    |
+| --------------------------------------------------- | ------------------------------------------ |
+| `suite.test(fieldName, ...)`                        | Field names                                |
+| `suite.only(field)`                                 | Field names                                |
+| `suite.skip(field)`                                 | Field names                                |
+| `suite.include(field)`                              | Field names                                |
+| `suite.optional(field)`                             | Field names                                |
+| `suite.group(groupName, cb)`                        | Group names                                |
+| `suite.remove(field)`                               | Field names                                |
+| `suite.resetField(field)`                           | Field names                                |
+| `suite.afterField(field, cb)`                       | Field names                                |
+| `suite.focus({ only, skip, onlyGroup, skipGroup })` | Field and group names                      |
+| `suite.changed(field)`                              | Field names suggested; any string accepted |
+| `result.hasErrors(field)`                           | Field names                                |
+| `result.getErrors(field)`                           | Field names                                |
+| `result.hasWarnings(field)`                         | Field names                                |
+| `result.getWarnings(field)`                         | Field names                                |
+| `result.isValid(field)`                             | Field names                                |
+| `result.isTested(field)`                            | Field names                                |
 
 You can also destructure typed helpers from the suite:
 
@@ -198,6 +199,52 @@ result.value; // { age: 25, name: 'alice' }
 ```
 
 `result.value` is typed as the schema output and is only available when the suite is valid (`result.valid === true`).
+
+## Typed Relationships
+
+With [schema relationships](./guides/schema-relationships.md), TypeScript checks the declarations as well:
+
+```typescript
+import { enforce } from 'vest';
+import { create } from 'vest/relationships';
+
+const schema = enforce
+  .shape({
+    password: enforce.isString(),
+    confirm: enforce.isString(),
+    amount: enforce.isNumeric().toNumber(),
+  })
+  .dependencies($ => {
+    $.confirm.dependsOn($.password);
+    // @ts-expect-error 'pasword' is not a field of the schema
+    $.confirm.dependsOn($.pasword);
+  });
+
+const suite = create(() => {}, schema);
+suite.changed('password'); // RelationshipSuite has changed()
+```
+
+- `$` in `.dependencies()` is typed against the schema, so paths autocomplete across nesting levels, and Rename Symbol updates them.
+- The builder must be synchronous: an `async` builder is a type error.
+- `create` from `vest/relationships` returns a `RelationshipSuite`, which has `changed()`. A suite from `create` in `vest` has no `changed()` in its type.
+- `suite.changed(field)` suggests the suite's field names but accepts any string, because names you pass always run, including tests for fields outside the schema.
+- The callback's `data` is typed as a deep partial of the schema's input or output, because a run may validate only part of the input. Guard and convert what a test reads. Suites from `vest` keep their callback type.
+- To name that type, for a helper that receives `data`, import `RelationshipCallbackData` from `vest/relationships`: `RelationshipCallbackData<typeof schema>`.
+- `changed()` is a type error when the suite's schema isn't an Enforce rule.
+- `result.value` keeps the complete schema output type on every run, because it is set only when the suite is valid. Check `result.valid === true` before reading it.
+- Explicit generics (`compose<string>(rule)`, `lazy<string>(...)`) and widened or dynamic paths erase the declarations from the type. Then only the runtime check at `create()` catches an unknown reference.
+
+The honest callback type has two costs:
+
+```typescript
+// A converted number needs converting (or a guard) before you compare it.
+enforce(data.max).greaterThan(Number(data.min));
+
+// A list may be missing.
+data.rows?.map(row => row?.name);
+```
+
+`data.min!` also satisfies the compiler. Use it only where `data.min` is a declared dependency of the field under test, so that `run()` and `changed()` block the test while it fails: `only()` and `focus()` don't block, and there `data.min` can still be missing or unparsed.
 
 ## Custom Enforce Rules
 

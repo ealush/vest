@@ -97,13 +97,15 @@ result.hasErrors('username');
 await result;
 ```
 
-Await a full run before submission:
+On submit, run the suite to show errors, and decide with `runStatic()` on a copy. `runStatic()` doesn't write to the suite's state, so showing only its result loses those errors on the next field run. It runs on its own state, so interactive runs neither change nor supersede it:
 
 ```js
-const result = await suite.run(formData);
+render(suite.run(formData)); // records every error in the suite
 
-if (result.isValid()) {
-  submit(formData);
+const result = await suite.runStatic(structuredClone(formData));
+
+if (result.valid) {
+  submit(result.value ?? formData);
 }
 ```
 
@@ -130,6 +132,108 @@ const suite = create(data => {
 ```
 
 Now `suite.only('password').run(data)` also reevaluates `confirmPassword`.
+
+## Schema relationships and changed runs
+
+A dependency describes which input values a field's validation result depends on. When the suite has an Enforce schema, declare dependencies on the schema and let Vest plan what a change affects. This is opt-in: create the suite with `create` from `vest/relationships`, then call `suite.changed(field).run(data)` at the event boundary.
+
+```js
+import { enforce, test } from 'vest';
+import { create } from 'vest/relationships';
+
+const schema = enforce
+  .shape({
+    password: enforce.isString(),
+    confirm: enforce.isString(),
+  })
+  .dependencies($ => {
+    $.confirm.dependsOn($.password);
+  });
+
+const suite = create(data => {
+  test('confirm', 'Passwords do not match', () => {
+    enforce(data.confirm).equals(data.password);
+  });
+}, schema);
+
+const result = suite.changed('password').run(formData); // validates password and confirm
+```
+
+- Declarations use only the synchronous builder: `schema.dependencies($ => { $.target.dependsOn($.source); })`. Pass an array for several sources: `$.x.dependsOn([$.a, $.b])`. `$` is typed against the schema, gives IDE autocomplete and Rename Symbol, and has `$item` for `isArrayOf()`/`record()` members. It works on `shape()`, `loose()`, `partial()`, `pick()` and `omit()`. Paths are relative to the schema the builder is on, so a reusable sub-schema keeps its relationships at every mount point.
+- `create` from `vest` has no `changed()` and ignores relationships. Import `enforce`, `test` and the other suite APIs from `vest` either way.
+- Relationships are direct, not transitive. A dependency on an object or array also reacts to changes inside it.
+- A changed run selects the named paths and their direct dependents (minus `focus({ skip })`), and runs their tests (`result.run.focus.only`). It validates each selected path on its own sub-rule, plus the values those paths depend on, and keeps the results of other fields. A parent `.message()` decorates failures but never widens the run.
+- When a value a field depends on fails its schema, that failure is reported and the field is blocked: its tests don't run, its earlier verdict is dropped (unlike `skipWhen`, which keeps it), and it is listed in `result.run.blocked`. This applies to `run()` and `changed()`, so their dependent tests see a valid, parsed dependency. `only()` and `focus()` don't block, and their tests can see a failing, unparsed dependency. Only user tests are blocked: a blocked field's own schema failures are still reported. No `skipWhen` guard is needed for that. A dependency on collection members (`$.budget.dependsOn($.rows.$item.amount)`) with no members checks the collection itself: `[]` blocks nothing, a missing, `null` or non-array required collection blocks the dependent. Mutating form state in place is safe: Vest keeps its own copies of validated inputs.
+- Callback data: the complete parsed output when the whole input passes; otherwise the input with each validated path replaced by its parsed value. `data` is typed as a deep partial of input or output: any field may be missing or unparsed, so guard and convert what a test reads, and declare it with `dependsOn()`.
+- Validity is one boolean: `result.valid === suite.get().valid === suite.isValid()`. A schema suite from `vest/relationships` is valid when no failure remains and every top-level schema field has passed, in this run or the run that last validated it, with those inputs passing the schema together. (A suite from `vest` keeps the released rules: its tests decide.) `result.value` is set only when valid. Check `valid === true` before reading it. `result.value` is the suite's accumulated validated output; `result.run.data.parsed` is only what this run parsed (partial when `run.parseCoverage === 'partial'`). On submission, use the `value` of a `runStatic()` result.
+- `result.run` reports `mode` (`'full' | 'focused' | 'changed'`), `changed` (names passed to `changed()`), `blocked`, and `parseCoverage` (`'complete' | 'partial'`).
+- `describeSchema(schema)` returns the declared graph as versioned JSON (`{ version: 1, relationships }`), and `resolveAffected(schema, changed, data)` returns the concrete paths a change selects. Import both from `vest/relationships` (or `n4s/relationships`). Neither executes validation rules. Read the graph to learn which fields relate instead of reverse-engineering test closures: each `{ source, target }` means the result at `target` depends on the value at `source`, and `{ type: 'item' }` segments that share a path prefix refer to the same array or record member.
+- `changed()` needs an Enforce schema (or no schema). With Zod or another schema library it is a type error and throws; `run()`, `only()` and `focus()` still work.
+- Compose `suite.changed(field).focus({ skip: untouched }).run(data)` to avoid surfacing errors on untouched dependent fields.
+
+### Choosing the right tool
+
+- The suite has an Enforce schema and a field's verdict depends on another field: declare it with `.dependencies()`, create the suite from `vest/relationships`, and call `suite.changed(field).run(data)` on change.
+- No schema, or the dependency is a runtime condition (a feature flag, a mode): use `include(field).when(...)` in the callback with `suite.only(field)`.
+- Validating one field with no cross-field effect: `suite.only(field)` is enough.
+- Interactive validation: `suite.changed(field).run(data)`. Submission: `suite.run(data)` to show errors, and `await suite.runStatic(copy)` to decide whether to save. Never submit from a changed or focused result.
+
+### Relationship recipes
+
+```js
+// Password confirmation that waits until the user reaches `confirm`
+const untouched = ['password', 'confirm'].filter(f => !touched[f]);
+suite.changed(name).focus({ skip: untouched }).run(formData);
+
+// Numeric comparison: the dependent's test reads the parsed source
+const range = enforce
+  .shape({
+    min: enforce.isNumeric().message('Enter a number').toNumber(),
+    max: enforce.isNumeric().message('Enter a number').toNumber(),
+  })
+  .dependencies($ => {
+    $.max.dependsOn($.min);
+  });
+// In the suite: test('max', ...) compares Number(data.max) with Number(data.min).
+// A non-numeric min is reported and blocks max (run.blocked: ['max']).
+
+// Aggregate over rows: declare once with $item; key row tests with each()
+const report = enforce
+  .shape({
+    budget: enforce.isNumber(),
+    rows: enforce.isArrayOf(
+      enforce.shape({ id: enforce.isString(), amount: enforce.isNumber() }),
+    ),
+  })
+  .dependencies($ => {
+    $.budget.dependsOn($.rows.$item.amount);
+  });
+suite.changed(`rows.${i}.amount`).run(data); // that row and budget
+suite.changed(`rows.${removedIndex}`).run(data); // after removing a row: budget
+
+// Reusable sub-schema: relationships follow it to every mount point
+const address = enforce
+  .shape({ country: enforce.isString(), region: enforce.isString() })
+  .dependencies($ => {
+    $.region.dependsOn($.country);
+  });
+enforce.shape({ billing: address, shipping: address });
+
+// What will a change select? Runs nothing.
+resolveAffected(schema, 'currency', data).map(p => p.join('.'));
+```
+
+### Common mistakes
+
+- Calling `suite.changed()` on a suite from `create` in `vest`: it doesn't exist. Import `create` from `vest/relationships`.
+- Declaring relationships any other way. Use `.dependencies($ => ...)` on the object schema, `create` imported from `vest/relationships`, and `describeSchema()`.
+- Naming a dependent test differently from its data path. Name it `rows.5.state`, not `state` or `rowState`, so `changed()` selects it.
+- Expecting transitive selection. If `c` depends on `b` and `b` depends on `a`, changing `a` validates `a` and `b` only. Declare `$.c.dependsOn($.a)` too if `c` is affected by `a`.
+- Calling `dependsOn()` on `$` itself or inside a recursive `lazy()` schema: both throw `EnforceSchemaError` (`ROOT_DECLARATION`, `RECURSIVE_DECLARATION`). Match on `error.code`, not the message.
+- An `async` builder: relationships are synchronous configuration (`ASYNC_BUILDER`).
+- Registering a custom rule named `dependencies` with `enforce.extend()`: it is allowed, as before, but it replaces the `.dependencies()` builder on rule chains, so no schema can declare relationships.
+
+Read the [Schema Relationships guide](https://vestjs.dev/docs/guides/schema-relationships) for focus composition, nested paths and limits, and the [recipes](https://vestjs.dev/docs/recipes/schema_relationships_recipes) for complete examples.
 
 ## Groups and multi-step workflows
 
@@ -268,6 +372,8 @@ result.value; // { username: 'evyatar', age: 30 } when valid
 
 Schema-aware suites infer the run input, parsed callback data, result value, and field-oriented APIs.
 
+Focused runs (`only()`, `focus()`) report only the focused fields but still give the callback and `result.value` the complete parsed output when the whole input passes the schema. If a field outside the focus fails, the output is best effort: focused fields parsed and the others as passed in. Validate the whole input with `await suite.runStatic(snapshot)` before relying on `result.value` for submission.
+
 Vest can also be used alongside Zod: use Vest for progressive interaction and Zod for a final submitted boundary.
 
 ## Server and SSR usage
@@ -288,6 +394,10 @@ import { SuiteSerializer } from 'vest/exports/SuiteSerializer';
 const state = SuiteSerializer.serialize(serverResult);
 SuiteSerializer.resume(suite, state);
 ```
+
+Parsed values aren't serialized. A resumed schema suite keeps each field's verdict and has no `value` until a client run parses it again.
+
+Awaiting a superseded pending `run()` yields the latest run's result. For submission while the user may keep editing, use `await suite.runStatic(snapshot)`: it runs on its own state, so interactive runs neither change nor supersede it.
 
 ## Standard Schema
 

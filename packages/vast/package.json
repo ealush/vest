@@ -27,9 +27,14 @@
   "vxAllowResolve": [],
   "exports": {
     ".": {
-      "types": "./types/vast.d.cts",
-      "require": "./dist/vast.cjs",
-      "import": "./dist/vast.mjs"
+      "require": {
+        "types": "./types/vast.d.cts",
+        "default": "./dist/vast.cjs"
+      },
+      "import": {
+        "types": "./types/vast.d.mts",
+        "default": "./dist/vast.mjs"
+      }
     },
     "./*": {
       "types": "./types/vast.d.cts",

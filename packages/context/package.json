@@ -27,9 +27,14 @@
   "sideEffects": false,
   "exports": {
     ".": {
-      "types": "./types/context.d.cts",
-      "require": "./dist/context.cjs",
-      "import": "./dist/context.mjs"
+      "require": {
+        "types": "./types/context.d.cts",
+        "default": "./dist/context.cjs"
+      },
+      "import": {
+        "types": "./types/context.d.mts",
+        "default": "./dist/context.mjs"
+      }
     },
     "./*": {
       "types": "./types/context.d.cts",

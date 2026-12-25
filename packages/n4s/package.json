@@ -34,49 +34,89 @@
   ],
   "exports": {
     "./exports/date": {
-      "types": "./types/exports/date.d.cts",
-      "require": "./dist/exports/date.cjs",
-      "import": "./dist/exports/date.mjs"
+      "require": {
+        "types": "./types/exports/date.d.cts",
+        "default": "./dist/exports/date.cjs"
+      },
+      "import": {
+        "types": "./types/exports/date.d.mts",
+        "default": "./dist/exports/date.mjs"
+      }
     },
     "./exports/email": {
-      "types": "./types/exports/email.d.cts",
-      "require": "./dist/exports/email.cjs",
-      "import": "./dist/exports/email.mjs"
+      "require": {
+        "types": "./types/exports/email.d.cts",
+        "default": "./dist/exports/email.cjs"
+      },
+      "import": {
+        "types": "./types/exports/email.d.mts",
+        "default": "./dist/exports/email.mjs"
+      }
     },
     "./exports/isURL": {
-      "types": "./types/exports/isURL.d.cts",
-      "require": "./dist/exports/isURL.cjs",
-      "import": "./dist/exports/isURL.mjs"
+      "require": {
+        "types": "./types/exports/isURL.d.cts",
+        "default": "./dist/exports/isURL.cjs"
+      },
+      "import": {
+        "types": "./types/exports/isURL.d.mts",
+        "default": "./dist/exports/isURL.mjs"
+      }
     },
     "./n4s": {
-      "types": "./types/n4s.d.cts",
-      "require": "./dist/n4s.cjs",
-      "import": "./dist/n4s.mjs"
+      "require": {
+        "types": "./types/n4s.d.cts",
+        "default": "./dist/n4s.cjs"
+      },
+      "import": {
+        "types": "./types/n4s.d.mts",
+        "default": "./dist/n4s.mjs"
+      }
     },
     "./*": {
       "types": "./types/n4s.d.cts",
       "default": "./*"
     },
     ".": {
-      "types": "./types/n4s.d.cts",
-      "require": "./dist/n4s.cjs",
-      "import": "./dist/n4s.mjs"
+      "require": {
+        "types": "./types/n4s.d.cts",
+        "default": "./dist/n4s.cjs"
+      },
+      "import": {
+        "types": "./types/n4s.d.mts",
+        "default": "./dist/n4s.mjs"
+      }
     },
     "./package.json": "./package.json",
     "./date": {
-      "types": "./types/exports/date.d.cts",
-      "require": "./dist/exports/date.cjs",
-      "import": "./dist/exports/date.mjs"
+      "require": {
+        "types": "./types/exports/date.d.cts",
+        "default": "./dist/exports/date.cjs"
+      },
+      "import": {
+        "types": "./types/exports/date.d.mts",
+        "default": "./dist/exports/date.mjs"
+      }
     },
     "./email": {
-      "types": "./types/exports/email.d.cts",
-      "require": "./dist/exports/email.cjs",
-      "import": "./dist/exports/email.mjs"
+      "require": {
+        "types": "./types/exports/email.d.cts",
+        "default": "./dist/exports/email.cjs"
+      },
+      "import": {
+        "types": "./types/exports/email.d.mts",
+        "default": "./dist/exports/email.mjs"
+      }
     },
     "./isURL": {
-      "types": "./types/exports/isURL.d.cts",
-      "require": "./dist/exports/isURL.cjs",
-      "import": "./dist/exports/isURL.mjs"
+      "require": {
+        "types": "./types/exports/isURL.d.cts",
+        "default": "./dist/exports/isURL.cjs"
+      },
+      "import": {
+        "types": "./types/exports/isURL.d.mts",
+        "default": "./dist/exports/isURL.mjs"
+      }
     },
     "./n4s.d.ts": "./types/n4s.d.ts",
     "./types/*": "./types/*",

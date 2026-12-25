@@ -24,39 +24,69 @@
   "sideEffects": false,
   "exports": {
     "./exports/minifyObject": {
-      "types": "./types/exports/minifyObject.d.cts",
-      "require": "./dist/exports/minifyObject.cjs",
-      "import": "./dist/exports/minifyObject.mjs"
+      "require": {
+        "types": "./types/exports/minifyObject.d.cts",
+        "default": "./dist/exports/minifyObject.cjs"
+      },
+      "import": {
+        "types": "./types/exports/minifyObject.d.mts",
+        "default": "./dist/exports/minifyObject.mjs"
+      }
     },
     "./exports/standardSchemaSpec": {
-      "types": "./types/exports/standardSchemaSpec.d.cts",
-      "require": "./dist/exports/standardSchemaSpec.cjs",
-      "import": "./dist/exports/standardSchemaSpec.mjs"
+      "require": {
+        "types": "./types/exports/standardSchemaSpec.d.cts",
+        "default": "./dist/exports/standardSchemaSpec.cjs"
+      },
+      "import": {
+        "types": "./types/exports/standardSchemaSpec.d.mts",
+        "default": "./dist/exports/standardSchemaSpec.mjs"
+      }
     },
     "./vest-utils": {
-      "types": "./types/vest-utils.d.cts",
-      "require": "./dist/vest-utils.cjs",
-      "import": "./dist/vest-utils.mjs"
+      "require": {
+        "types": "./types/vest-utils.d.cts",
+        "default": "./dist/vest-utils.cjs"
+      },
+      "import": {
+        "types": "./types/vest-utils.d.mts",
+        "default": "./dist/vest-utils.mjs"
+      }
     },
     "./*": {
       "types": "./types/vest-utils.d.cts",
       "default": "./*"
     },
     ".": {
-      "types": "./types/vest-utils.d.cts",
-      "require": "./dist/vest-utils.cjs",
-      "import": "./dist/vest-utils.mjs"
+      "require": {
+        "types": "./types/vest-utils.d.cts",
+        "default": "./dist/vest-utils.cjs"
+      },
+      "import": {
+        "types": "./types/vest-utils.d.mts",
+        "default": "./dist/vest-utils.mjs"
+      }
     },
     "./package.json": "./package.json",
     "./minifyObject": {
-      "types": "./types/exports/minifyObject.d.cts",
-      "require": "./dist/exports/minifyObject.cjs",
-      "import": "./dist/exports/minifyObject.mjs"
+      "require": {
+        "types": "./types/exports/minifyObject.d.cts",
+        "default": "./dist/exports/minifyObject.cjs"
+      },
+      "import": {
+        "types": "./types/exports/minifyObject.d.mts",
+        "default": "./dist/exports/minifyObject.mjs"
+      }
     },
     "./standardSchemaSpec": {
-      "types": "./types/exports/standardSchemaSpec.d.cts",
-      "require": "./dist/exports/standardSchemaSpec.cjs",
-      "import": "./dist/exports/standardSchemaSpec.mjs"
+      "require": {
+        "types": "./types/exports/standardSchemaSpec.d.cts",
+        "default": "./dist/exports/standardSchemaSpec.cjs"
+      },
+      "import": {
+        "types": "./types/exports/standardSchemaSpec.d.mts",
+        "default": "./dist/exports/standardSchemaSpec.mjs"
+      }
     },
     "./vest-utils.d.ts": "./types/vest-utils.d.ts",
     "./types/*": "./types/*",

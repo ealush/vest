@@ -1,4 +1,5 @@
 import { StandardSchemaV1 } from 'vest-utils/standardSchemaSpec';
+import { deriveRule } from '../ruleMeta';
 
 import { RuleRunReturn } from './RuleRunReturn';
 
@@ -24,8 +25,7 @@ import { RuleRunReturn } from './RuleRunReturn';
  * ```
  */
 export class RuleInstance<T, Args extends any[] = any[]> {
-  // The runtime object produced by create() supports dynamic chaining.
-
+  // Ordinary rules can still be augmented by runtime extensions.
   [key: string]: any;
 
   // Type-only property for inference of rule return type
@@ -99,7 +99,7 @@ export class RuleInstance<T, Args extends any[] = any[]> {
       throw new TypeError(firstIssue?.message || 'Validation failed');
     };
 
-    return {
+    const instance = {
       '~standard': {
         types: {
           input: undefined as unknown as Args[0],
@@ -117,6 +117,10 @@ export class RuleInstance<T, Args extends any[] = any[]> {
         return !result.issues;
       },
       validate,
+      dependencies(builder: unknown, ...extra: unknown[]) {
+        return deriveRule(this ?? instance, builder, extra);
+      },
     } as unknown as R;
+    return instance;
   }
 }

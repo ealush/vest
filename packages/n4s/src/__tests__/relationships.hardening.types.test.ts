@@ -2,6 +2,8 @@ import { expect, expectTypeOf, it } from 'vitest';
 
 import {
   describeSchema,
+  resolveAffected,
+  type ConcretePath,
   type DependencyRefNode,
   type DependencyRefTarget,
   type DependencyScope,
@@ -42,6 +44,10 @@ it('exposes stable public relationship types', () => {
   expectTypeOf<
     ReturnType<typeof describeSchema>
   >().toEqualTypeOf<Description>();
+  expectTypeOf<ReturnType<typeof resolveAffected>>().toEqualTypeOf<
+    ConcretePath[]
+  >();
+  expectTypeOf<ConcretePath[number]>().toEqualTypeOf<string | number>();
   expectTypeOf<DependencyScope<{ a: string }>['a']>().toEqualTypeOf<
     DependencyRefNode<string>
   >();

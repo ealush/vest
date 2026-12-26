@@ -116,12 +116,21 @@ function pickNextNode(
   );
 }
 
+// A keyed node past the end of its history is found by key alone. The
+// reconciler still decides whether that node is kept, as it does for a keyed
+// node found at its position: otherwise a reset or re-run test would keep its
+// earlier verdict.
 function handleNoHistoryNode<I extends TIsolate>(newNode: I): I {
-  if (IsolateInspector.usesKey(newNode)) {
-    return Reconciler.handleIsolateNodeWithKey(newNode, false) as I;
-  }
+  if (!IsolateInspector.usesKey(newNode)) return newNode;
 
-  return newNode;
+  const keyedNode = getNodeByKey(newNode.key);
+  const reconciled =
+    keyedNode && isSameIsolateType(newNode, keyedNode)
+      ? VestRuntime.useReconciler()(newNode, keyedNode)
+      : null;
+
+  return (reconciled ??
+    Reconciler.handleIsolateNodeWithKey(newNode, false)) as I;
 }
 
 function removeAllNextNodesInIsolate() {

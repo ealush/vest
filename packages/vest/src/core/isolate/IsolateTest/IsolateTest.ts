@@ -29,6 +29,14 @@ export function IsolateTest<F extends TFieldName = TFieldName>(
     payload.message = input.message;
   }
 
+  if (input.schemaPath !== undefined) {
+    payload.schemaPath = input.schemaPath;
+  }
+
+  if (input.pathlessSchemaFailure) {
+    payload.pathlessSchemaFailure = true;
+  }
+
   const isolate = Isolate.create<IsolateTestPayload>(
     VestIsolateType.Test,
     callback,
@@ -57,4 +65,6 @@ type CommonTestFields<F extends TFieldName = TFieldName> = {
   message?: Maybe<string>;
   fieldName: F;
   testFn: TestFn;
+  schemaPath?: readonly string[];
+  pathlessSchemaFailure?: true;
 };

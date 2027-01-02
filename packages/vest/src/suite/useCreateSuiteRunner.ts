@@ -7,6 +7,7 @@ import {
   isArray,
   isFunction,
   isObject,
+  makeBrand,
   withResolvers,
 } from 'vest-utils';
 
@@ -15,7 +16,8 @@ import { useEmit } from '../core/VestBus/VestBus';
 import { SuiteContext } from '../core/context/SuiteContext';
 import { IsolateReorderable, VestRuntime } from 'vestjs-runtime';
 import { IsolateSuite } from '../core/isolate/IsolateSuite/IsolateSuite';
-import { test } from '../core/test/test';
+import { IsolateTest } from '../core/isolate/IsolateTest/IsolateTest';
+import { useAttemptRunTest } from '../core/test/testLevelFlowControl/runTest';
 import { only, skip } from '../hooks/focused/focused';
 import {
   SuiteResult,
@@ -391,13 +393,31 @@ function runSchemaValidation<S extends TSchema = undefined>(
   };
 }
 
+// eslint-disable-next-line vest-internal/use-use
 function emitSchemaFailure(
   { path, message }: { path?: readonly string[]; message?: string },
   key: string,
 ) {
-  const fieldName = path?.length ? path.join('.') : ROOT_SCHEMA_FIELD;
-  const schemaTest = test(fieldName, message, () => false, key);
-  (schemaTest.data as { schemaPath?: readonly string[] }).schemaPath = path;
+  const isPathless = !path?.length;
+  const fieldName = makeBrand<TFieldName>(
+    path?.length ? path.join('.') : ROOT_SCHEMA_FIELD,
+  );
+  // Match `test()`: invalidate the suite cache before creating the test isolate.
+  useEmit('TEST_RUN_STARTED');
+  // Put `pathlessSchemaFailure` in the initial isolate payload so focus
+  // filtering sees it during synchronous `Isolate.create` execution.
+  // A literal `__root__` key has a path and keeps obeying focus. See #1350.
+  IsolateTest(
+    useAttemptRunTest,
+    {
+      fieldName,
+      message,
+      testFn: () => false,
+      schemaPath: path,
+      ...(isPathless ? { pathlessSchemaFailure: true as const } : {}),
+    },
+    key,
+  );
 }
 
 /**

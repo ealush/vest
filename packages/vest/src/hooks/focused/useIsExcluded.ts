@@ -89,9 +89,7 @@ function useIsExcludedByField(testObject: TIsolateTest): boolean {
   // A pathless schema failure is reported under `__root__` without being a
   // field. `only('a')` must still report it, while a schema key that is
   // literally `__root__` keeps its path and stays subject to focus (#1350).
-  if (
-    (testObject.data as { pathlessSchemaFailure?: true }).pathlessSchemaFailure
-  ) {
+  if (testObject.data.pathlessSchemaFailure) {
     return false;
   }
 

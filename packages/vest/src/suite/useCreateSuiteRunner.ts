@@ -397,7 +397,15 @@ function emitSchemaFailure(
 ) {
   const fieldName = path?.length ? path.join('.') : ROOT_SCHEMA_FIELD;
   const schemaTest = test(fieldName, message, () => false, key);
-  (schemaTest.data as { schemaPath?: readonly string[] }).schemaPath = path;
+  const data = schemaTest.data as {
+    schemaPath?: readonly string[];
+    pathlessSchemaFailure?: true;
+  };
+  data.schemaPath = path;
+  // A pathless failure is reported as `__root__`, but it is not a field of
+  // that name. Field focus must not drop it; a literal `__root__` key has a
+  // path and keeps obeying focus. See #1350.
+  if (!path?.length) data.pathlessSchemaFailure = true;
 }
 
 /**

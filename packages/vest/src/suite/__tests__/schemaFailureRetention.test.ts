@@ -94,6 +94,36 @@ describe('schema failures outside the focused fields', () => {
     expect(result.tests.b.errorCount).toBe(1);
   });
 
+  it('reports a pathless schema error on a fresh focused run', () => {
+    const suite = create(
+      (data: { a?: unknown } | null) => {
+        test('a', () => {
+          enforce(data?.a).isString();
+        });
+      },
+      enforce.shape({ a: enforce.isString(), b: enforce.isString() }),
+    );
+
+    const focused = suite.only('a').run(null);
+    expect(focused.hasErrors('__root__')).toBe(true);
+    expect(focused.hasErrors('b')).toBe(false);
+    expect(focused.isValid()).toBe(false);
+  });
+
+  it('keeps a literal __root__ schema key out of a fresh focused run', () => {
+    const suite = create(
+      () => test('a', () => true),
+      enforce.shape({
+        a: enforce.isString(),
+        __root__: enforce.isString(),
+      }),
+    );
+
+    const focused = suite.only('a').run({ a: 'valid', __root__: 1 } as never);
+    expect(focused.hasErrors('__root__')).toBe(false);
+    expect(focused.hasErrors('a')).toBe(false);
+  });
+
   it('do not retain root failures once the input is valid', () => {
     const suite = createSuite();
     expect(suite.run(null as never).hasErrors()).toBe(true);
